@@ -110,6 +110,7 @@ model TemplateVersion {
   version    Int
   filePath   String
   fileType   String // png | jpeg | pdf
+  fileBytes  Bytes
   width      Int
   height     Int
   dpi        Int      @default(96)
@@ -133,6 +134,7 @@ model Certificate {
   nameSnapshot      String
   issueDate         DateTime
   filePath          String
+  fileBytes         Bytes?
   sha256            String
   supersedesId      String?
   emailedAt         DateTime?
