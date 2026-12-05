@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { verifyDownloadToken } from "@/lib/tokens";
+import { ensureCertificateBytes } from "@/lib/certificates/service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,15 +35,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ cert
     );
   }
 
-  let bytes: Uint8Array | null = certificate.fileBytes ? new Uint8Array(certificate.fileBytes) : null;
-  if (!bytes) {
-    try {
-      const { readFile } = await import("fs/promises");
-      bytes = new Uint8Array(await readFile(certificate.filePath));
-    } catch {
-      bytes = null;
-    }
-  }
+  // Files may be gone after the container is recreated; the PDF is then
+  // regenerated from the stored template and kept in the database row.
+  const bytes = await ensureCertificateBytes(certificateId);
   if (!bytes) {
     return NextResponse.json({ ok: false, error: { code: "missing", message: "فایل گواهی‌نامه در دسترس نیست." } }, { status: 410 });
   }
