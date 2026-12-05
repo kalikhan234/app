@@ -2,12 +2,19 @@ import Link from "next/link";
 import { Badge, Card, CardHeader, EmptyState } from "@/components/ui/kit";
 import { db } from "@/lib/db";
 import { formatInZone } from "@/lib/dates";
+import { AUDIT_ACTION, faNum, label } from "@/lib/fa";
 
 export const dynamic = "force-dynamic";
 
+export const metadata = { title: "سابقه رویدادها" };
+
 const PAGE_SIZE = 50;
 
-export default async function AuditPage({ searchParams }: { searchParams: Promise<{ action?: string; page?: string }> }) {
+export default async function AuditPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ action?: string; page?: string }>;
+}) {
   const { action, page } = await searchParams;
   const current = Math.max(1, Number(page ?? "1") || 1);
 
@@ -20,7 +27,12 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       take: PAGE_SIZE,
     }),
     db.auditLog.count({ where }),
-    db.auditLog.groupBy({ by: ["action"], _count: { action: true }, orderBy: { _count: { action: "desc" } }, take: 12 }),
+    db.auditLog.groupBy({
+      by: ["action"],
+      _count: { action: true },
+      orderBy: { _count: { action: "desc" } },
+      take: 10,
+    }),
   ]);
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -28,69 +40,73 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">Audit log</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Every sign-in, edit, send and certificate action is recorded with the acting administrator.
+        <h1 className="text-[22px] font-bold text-ink">سابقه رویدادها</h1>
+        <p className="mt-1 max-w-2xl text-[13px] leading-[1.9] text-ink-muted">
+          هر ورود، ویرایش، ارسال و اقدام گواهی‌نامه همراه با نام مدیر ثبت می‌شود.
         </p>
       </div>
 
       <Card>
         <CardHeader
-          title={`${total} recorded event${total === 1 ? "" : "s"}`}
-          subtitle="Newest first, 50 per page."
+          title={`${faNum(total)} رویداد ثبت‌شده`}
+          description="تازه‌ترین‌ها اول، ۵۰ رویداد در هر صفحه."
           action={
             <div className="flex flex-wrap gap-1.5">
               <Link
                 href="/admin/audit"
                 className={`rounded-full border px-2.5 py-1 text-[11px] ${
-                  !action ? "border-brand bg-brand/10 text-brand-ink" : "border-line text-ink-soft hover:border-brand/40"
+                  !action ? "border-brand bg-brand-soft text-brand" : "border-line text-ink-soft hover:border-brand/40"
                 }`}
               >
-                All
+                همه
               </Link>
               {actions.map((entry) => (
                 <Link
                   key={entry.action}
                   href={`/admin/audit?action=${encodeURIComponent(entry.action)}`}
                   className={`rounded-full border px-2.5 py-1 text-[11px] ${
-                    action === entry.action ? "border-brand bg-brand/10 text-brand-ink" : "border-line text-ink-soft hover:border-brand/40"
+                    action === entry.action
+                      ? "border-brand bg-brand-soft text-brand"
+                      : "border-line text-ink-soft hover:border-brand/40"
                   }`}
                 >
-                  {entry.action} · {entry._count.action}
+                  {label(AUDIT_ACTION, entry.action)} · {faNum(entry._count.action)}
                 </Link>
               ))}
             </div>
           }
         />
         {logs.length === 0 ? (
-          <EmptyState title="No events yet" body="Administrative activity will appear here as soon as it happens." />
+          <EmptyState title="هنوز رویدادی نیست" body="فعالیت مدیران به‌محض انجام در اینجا ثبت می‌شود." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-tint text-left text-[11px] uppercase tracking-wide text-ink-faint">
+            <table className="w-full min-w-[720px] text-right text-[13px]">
+              <thead className="border-b border-line bg-tint text-[11.5px] text-ink-faint">
                 <tr>
-                  <th className="px-4 py-2 font-medium">When</th>
-                  <th className="px-4 py-2 font-medium">Actor</th>
-                  <th className="px-4 py-2 font-medium">Action</th>
-                  <th className="px-4 py-2 font-medium">Entity</th>
-                  <th className="px-4 py-2 font-medium">Details</th>
+                  <th className="px-4 py-2 font-medium">زمان</th>
+                  <th className="px-4 py-2 font-medium">مدیر</th>
+                  <th className="px-4 py-2 font-medium">اقدام</th>
+                  <th className="px-4 py-2 font-medium">موضوع</th>
+                  <th className="px-4 py-2 font-medium">جزئیات</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {logs.map((log) => (
                   <tr key={log.id}>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-xs text-ink-soft">
-                      {formatInZone(log.createdAt, "UTC", { dateStyle: "short", timeStyle: "short" })}
+                    <td className="whitespace-nowrap px-4 py-2.5 text-[11.5px] text-ink-soft">
+                      {formatInZone(log.createdAt, "Asia/Kabul", { dateStyle: "short", timeStyle: "short" })}
                     </td>
-                    <td className="px-4 py-2.5 text-xs text-ink-soft">{log.actorEmail ?? "system"}</td>
+                    <td className="px-4 py-2.5 text-[11.5px] text-ink-soft">{log.actorEmail ?? "سیستم"}</td>
                     <td className="px-4 py-2.5">
-                      <Badge tone="neutral">{log.action}</Badge>
+                      <Badge tone="neutral">{label(AUDIT_ACTION, log.action)}</Badge>
                     </td>
-                    <td className="px-4 py-2.5 text-xs text-ink-soft">
+                    <td className="px-4 py-2.5 text-[11.5px] text-ink-soft">
                       {log.entityType}
-                      {log.entityId && <span className="ml-1 text-ink-faint">#{log.entityId.slice(0, 8)}</span>}
+                      {log.entityId && <span className="ms-1 text-ink-faint">#{log.entityId.slice(0, 8)}</span>}
                     </td>
-                    <td className="max-w-[320px] truncate px-4 py-2.5 font-mono text-[11px] text-ink-faint">{log.metadata}</td>
+                    <td className="max-w-[300px] truncate px-4 py-2.5 font-mono text-[10.5px] text-ink-faint">
+                      {log.metadata}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -98,9 +114,9 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           </div>
         )}
         {pages > 1 && (
-          <div className="flex items-center justify-between border-t border-line px-4 py-3 text-xs text-ink-soft">
+          <div className="flex items-center justify-between border-t border-line px-4 py-3 text-[12px] text-ink-soft">
             <span>
-              Page {current} of {pages}
+              صفحه {faNum(current)} از {faNum(pages)}
             </span>
             <div className="flex gap-2">
               {current > 1 && (
@@ -108,7 +124,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                   href={`/admin/audit?page=${current - 1}${action ? `&action=${encodeURIComponent(action)}` : ""}`}
                   className="rounded-md border border-line px-2.5 py-1 hover:border-brand/40"
                 >
-                  Previous
+                  قبلی
                 </Link>
               )}
               {current < pages && (
@@ -116,7 +132,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                   href={`/admin/audit?page=${current + 1}${action ? `&action=${encodeURIComponent(action)}` : ""}`}
                   className="rounded-md border border-line px-2.5 py-1 hover:border-brand/40"
                 >
-                  Next
+                  بعدی
                 </Link>
               )}
             </div>
