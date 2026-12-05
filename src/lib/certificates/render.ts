@@ -1,20 +1,45 @@
-import { PDFDocument, rgb, StandardFonts, PDFFont, PDFImage } from "pdf-lib";
-import fontkit from "@pdf-lib/fontkit";
-import { readFile } from "fs/promises";
-import path from "path";
+import { PDFDocument } from "pdf-lib";
+import { createCanvas, GlobalFonts, type SKRSContext2D } from "@napi-rs/canvas";
 import { createHash } from "crypto";
-import { CertificateField, parseFields } from "./fields";
+import path from "path";
+import { CertificateField, parseNameField } from "./fields";
+
+/**
+ * Certificate rendering rules (FREVO, updated instructions):
+ *
+ * - The uploaded artwork is the official design. The original image/PDF bytes
+ *   are embedded as the page background, never redrawn or re-encoded.
+ * - The ONLY dynamic value is the participant's full name (first + last).
+ * - Persian/Dari names are shaped and rendered right-to-left by the platform
+ *   text engine, then composited onto the artwork at the configured box.
+ */
+
+const FONT_DIR = path.join(process.cwd(), "public", "fonts");
+let fontsReady = false;
+
+function ensureFonts() {
+  if (fontsReady) return;
+  for (const weight of ["Regular", "Medium", "SemiBold", "Bold", "ExtraBold"]) {
+    try {
+      GlobalFonts.registerFromPath(path.join(FONT_DIR, `Vazirmatn-${weight}.ttf`), "Vazirmatn");
+    } catch {
+      /* a missing weight falls back to the regular face */
+    }
+  }
+  fontsReady = true;
+}
 
 export type RenderInput = {
   templateBytes: Uint8Array;
   templateType: "png" | "jpeg" | "pdf";
+  /** Coordinate space of the name box: template pixels for images, points for PDFs. */
   templateWidth: number;
   templateHeight: number;
   dpi: number;
   fieldsJson: string;
-  values: Record<string, string>;
+  participantName: string;
   certificateId: string;
-  verifyUrl: string;
+  webinarTitle?: string;
 };
 
 export type RenderResult = {
@@ -24,156 +49,127 @@ export type RenderResult = {
   pageHeight: number;
 };
 
-const FONT_DIR = path.join(process.cwd(), "public", "fonts");
-const fontCache = new Map<string, Uint8Array>();
-
-async function loadFont(weight: number): Promise<Uint8Array> {
-  const file =
-    weight >= 700 ? "Inter-Bold.ttf" : weight >= 600 ? "Inter-SemiBold.ttf" : weight >= 500 ? "Inter-Medium.ttf" : "Inter-Regular.ttf";
-  if (!fontCache.has(file)) {
-    fontCache.set(file, new Uint8Array(await readFile(path.join(FONT_DIR, file))));
-  }
-  return fontCache.get(file)!;
-}
-
-function hexToRgb(hex: string) {
-  const clean = hex.replace("#", "");
-  const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean;
-  const n = parseInt(full, 16);
-  return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
-}
-
-/** Greedy word wrap to a maximum width. */
-function wrap(text: string, font: PDFFont, size: number, maxWidth: number, maxLines: number): string[] {
+function wrapLines(ctx: SKRSContext2D, text: string, maxWidth: number, maxLines: number): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   if (words.length === 0) return [""];
   const lines: string[] = [];
   let current = "";
   for (const word of words) {
     const candidate = current ? `${current} ${word}` : word;
-    if (font.widthOfTextAtSize(candidate, size) <= maxWidth) {
+    if (ctx.measureText(candidate).width <= maxWidth || !current) {
       current = candidate;
     } else {
-      if (current) lines.push(current);
+      lines.push(current);
       current = word;
-      if (lines.length === maxLines - 1) break;
     }
   }
-  if (current && lines.length < maxLines) lines.push(current);
-  // Ellipsise overflow.
-  if (lines.length === maxLines) {
-    let last = lines[maxLines - 1];
-    const consumed = lines.join(" ").split(/\s+/).length;
-    if (consumed < words.length) {
-      while (last.length > 1 && font.widthOfTextAtSize(`${last}…`, size) > maxWidth) {
-        last = last.slice(0, -1);
-      }
-      lines[maxLines - 1] = `${last}…`;
-    }
-  }
-  return lines.slice(0, maxLines);
+  if (current) lines.push(current);
+  if (lines.length <= maxLines) return lines;
+  const kept = lines.slice(0, maxLines);
+  kept[maxLines - 1] = `${kept[maxLines - 1]} …`;
+  return kept;
 }
 
-function fitText(
-  text: string,
-  font: PDFFont,
-  field: CertificateField,
-  maxWidth: number,
-  maxHeight: number
-): { lines: string[]; size: number; lineHeight: number } {
-  let size = field.fontSize;
-  const minSize = Math.max(4, field.minFontSize);
-  while (size >= minSize) {
-    const lines = wrap(text, font, size, maxWidth, field.maxLines);
-    const lineHeight = size * field.lineHeight;
-    const fitsWidth = lines.every((l) => font.widthOfTextAtSize(l, size) <= maxWidth);
-    const fitsHeight = lines.length * lineHeight <= maxHeight;
-    if (fitsWidth && fitsHeight) return { lines, size, lineHeight };
-    if (!field.autoShrink) return { lines, size, lineHeight };
-    size -= 0.5;
+/**
+ * Draw the participant name into a transparent PNG sized to the name box.
+ * Persian shaping, RTL direction and automatic font shrinking are handled here.
+ */
+export function renderNameOverlay(field: CertificateField, text: string, supersample = 3) {
+  ensureFonts();
+  const width = Math.max(8, Math.round(field.width * supersample));
+  const height = Math.max(8, Math.round(field.height * supersample));
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+
+  ctx.clearRect(0, 0, width, height);
+  if (field.maskColor) {
+    ctx.fillStyle = field.maskColor;
+    ctx.fillRect(0, 0, width, height);
   }
-  const lines = wrap(text, font, minSize, maxWidth, field.maxLines);
-  return { lines, size: minSize, lineHeight: minSize * field.lineHeight };
+
+  ctx.direction = "rtl";
+  ctx.textAlign = field.align === "center" ? "center" : field.align === "right" ? "right" : "left";
+  ctx.textBaseline = "middle";
+
+  const maxWidth = width * 0.98;
+  const maxHeight = height * 0.98;
+  const minSize = Math.max(4, field.minFontSize) * supersample;
+  let size = field.fontSize * supersample;
+  let lines = [text];
+  let lineHeight = size * field.lineHeight;
+
+  while (size > minSize) {
+    ctx.font = `${field.fontWeight} ${size}px Vazirmatn`;
+    lines = field.maxLines > 1 ? wrapLines(ctx, text, maxWidth, field.maxLines) : [text];
+    lineHeight = size * field.lineHeight;
+    const fitsWidth = lines.every((line) => ctx.measureText(line).width <= maxWidth);
+    const fitsHeight = lines.length * lineHeight <= maxHeight;
+    if (fitsWidth && fitsHeight) break;
+    if (!field.autoShrink) break;
+    size -= Math.max(0.5, size * 0.03);
+  }
+
+  ctx.font = `${field.fontWeight} ${size}px Vazirmatn`;
+  ctx.fillStyle = field.color || "#111111";
+
+  const x = field.align === "center" ? width / 2 : field.align === "right" ? width : 0;
+  const startY = height / 2 - ((lines.length - 1) * lineHeight) / 2;
+
+  lines.forEach((line, index) => {
+    ctx.fillText(line, x, startY + index * lineHeight);
+  });
+
+  return { png: canvas.toBuffer("image/png"), width, height, fontSize: size / supersample, lines };
 }
 
 export async function renderCertificate(input: RenderInput): Promise<RenderResult> {
+  const field = parseNameField(input.fieldsJson);
+  const name = input.participantName.trim();
   const scale = 72 / (input.dpi || 96);
-  const pageWidth = input.templateWidth * scale;
-  const pageHeight = input.templateHeight * scale;
 
   let pdf: PDFDocument;
   let page;
+  let pw: number;
+  let ph: number;
 
   if (input.templateType === "pdf") {
-    // Never re-encode the original design: draw on the uploaded PDF page.
-    pdf = await PDFDocument.load(input.templateBytes, { ignoreEncryption: true });
-    page = pdf.getPages()[0];
-    if (!page) throw new Error("Template PDF has no pages");
+    // Copy the original page so the artwork stays byte-for-byte as uploaded.
+    const source = await PDFDocument.load(input.templateBytes, { ignoreEncryption: true });
+    pdf = await PDFDocument.create();
+    const [copied] = await pdf.copyPages(source, [0]);
+    page = pdf.addPage(copied);
+    ({ width: pw, height: ph } = page.getSize());
   } else {
     pdf = await PDFDocument.create();
-    page = pdf.addPage([pageWidth, pageHeight]);
-    const image: PDFImage =
+    pw = input.templateWidth * scale;
+    ph = input.templateHeight * scale;
+    page = pdf.addPage([pw, ph]);
+    const image =
       input.templateType === "png"
         ? await pdf.embedPng(input.templateBytes)
         : await pdf.embedJpg(input.templateBytes);
-    page.drawImage(image, { x: 0, y: 0, width: pageWidth, height: pageHeight });
+    page.drawImage(image, { x: 0, y: 0, width: pw, height: ph });
   }
 
-  pdf.registerFontkit(fontkit);
-  const fontCacheByWeight = new Map<number, PDFFont>();
-  const getFont = async (weight: number) => {
-    if (!fontCacheByWeight.has(weight)) {
-      fontCacheByWeight.set(weight, await pdf.embedFont(await loadFont(weight), { subset: true }));
-    }
-    return fontCacheByWeight.get(weight)!;
-  };
-  const fallbackFont = await pdf.embedFont(StandardFonts.Helvetica);
-
-  const fields = parseFields(input.fieldsJson);
-  const { width: pw, height: ph } = page.getSize();
-
-  for (const field of fields) {
-    if (!field.visible) continue;
-    const raw = input.values[field.key] ?? "";
-    const value = `${field.prefix ?? ""}${field.uppercase ? raw.toUpperCase() : raw}`.trim();
-    if (!value) continue;
-
-    const font = await getFont(field.fontWeight).catch(() => fallbackFont);
-    const maxWidth = field.width * scale;
-    const maxHeight = field.height * scale;
-    const { lines, size, lineHeight } = fitText(value, font, field, maxWidth, maxHeight);
-
-    const blockHeight = lines.length * lineHeight;
-    let topY = 0;
-    if (field.vAlign === "middle") topY = (maxHeight - blockHeight) / 2;
-    else if (field.vAlign === "bottom") topY = maxHeight - blockHeight;
-
-    const left = field.x * scale;
-    const top = field.y * scale;
-
-    lines.forEach((line, index) => {
-      const textWidth = font.widthOfTextAtSize(line, size);
-      let x = left;
-      if (field.align === "center") x = left + (maxWidth - textWidth) / 2;
-      else if (field.align === "right") x = left + (maxWidth - textWidth);
-      const yTop = top + topY + index * lineHeight + size * 0.82;
-      page.drawText(line, {
-        x,
-        y: ph - yTop,
-        size,
-        font,
-        color: hexToRgb(field.color),
-      });
+  if (name && field.visible) {
+    const overlay = renderNameOverlay(field, name);
+    const png = await pdf.embedPng(overlay.png);
+    const sx = input.templateType === "pdf" ? pw / input.templateWidth : scale;
+    const sy = input.templateType === "pdf" ? ph / input.templateHeight : scale;
+    page.drawImage(png, {
+      x: field.x * sx,
+      y: ph - (field.y + field.height) * sy,
+      width: field.width * sx,
+      height: field.height * sy,
     });
   }
 
-  // Machine-readable provenance for verification + audit.
-  pdf.setTitle(`FREVO Certificate ${input.certificateId}`);
-  pdf.setSubject(input.values.webinar_title ?? "FREVO webinar");
+  pdf.setTitle(`FREVO ${input.certificateId}`);
+  pdf.setSubject(input.webinarTitle ?? "FREVO");
   pdf.setAuthor("FREVO");
   pdf.setCreator("FREVO Certificate Engine");
   pdf.setProducer("FREVO");
-  pdf.setKeywords([input.certificateId, "FREVO", "certificate"]);
+  pdf.setKeywords([input.certificateId, "FREVO"]);
   pdf.setCreationDate(new Date());
 
   const bytes = await pdf.save();
@@ -181,7 +177,48 @@ export async function renderCertificate(input: RenderInput): Promise<RenderResul
   return { bytes, sha256, pageWidth: pw, pageHeight: ph };
 }
 
-export function certificateFileName(certificateId: string, participantName: string): string {
-  const safe = participantName.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "");
-  return `${certificateId}-${safe || "certificate"}.pdf`;
+/**
+ * Full-page PNG preview of a raster template with the name composited in.
+ * Used by the admin preview step; PDF templates preview through the viewer.
+ */
+export function renderTemplatePreview(input: {
+  templateBytes: Uint8Array;
+  templateType: "png" | "jpeg";
+  templateWidth: number;
+  templateHeight: number;
+  fieldsJson: string;
+  participantName: string;
+  maxWidth?: number;
+}) {
+  ensureFonts();
+  const field = parseNameField(input.fieldsJson);
+  const targetWidth = Math.min(input.maxWidth ?? 1200, input.templateWidth);
+  const ratio = targetWidth / input.templateWidth;
+  const targetHeight = Math.round(input.templateHeight * ratio);
+
+  const canvas = createCanvas(targetWidth, targetHeight);
+  const ctx = canvas.getContext("2d");
+  const image = require("@napi-rs/canvas").Image;
+  const bitmap = new image();
+  bitmap.src = Buffer.from(input.templateBytes);
+  ctx.drawImage(bitmap, 0, 0, targetWidth, targetHeight);
+
+  if (input.participantName.trim() && field.visible) {
+    const overlay = renderNameOverlay(field, input.participantName.trim());
+    const overlayImage = new image();
+    overlayImage.src = overlay.png;
+    ctx.drawImage(
+      overlayImage,
+      field.x * ratio,
+      field.y * ratio,
+      field.width * ratio,
+      field.height * ratio
+    );
+  }
+
+  return canvas.toBuffer("image/png");
+}
+
+export function certificateFileName(certificateId: string): string {
+  return `${certificateId}.pdf`;
 }
