@@ -4,11 +4,17 @@ import { TemplateEditor } from "@/components/admin/template-editor";
 import { TemplateUpload } from "@/components/admin/template-upload";
 import { db } from "@/lib/db";
 import { parseFields } from "@/lib/certificates/fields";
-import { timeAgo } from "@/lib/dates";
+import { faDateTime, faNum } from "@/lib/fa";
 
 export const dynamic = "force-dynamic";
 
-export default async function TemplatesPage({ searchParams }: { searchParams: Promise<{ templateId?: string }> }) {
+export const metadata = { title: "قالب گواهی‌نامه" };
+
+export default async function TemplatesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ templateId?: string }>;
+}) {
   const { templateId } = await searchParams;
   const templates = await db.certificateTemplate.findMany({
     orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
@@ -20,17 +26,20 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">Certificate templates</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Upload brand artwork once, then position the dynamic fields. Each save publishes a new version so previously
-          issued certificates stay reproducible.
+        <h1 className="text-[22px] font-bold text-ink">قالب گواهی‌نامه</h1>
+        <p className="mt-1 max-w-2xl text-[13px] leading-[1.9] text-ink-muted">
+          طرح اصلی گواهی‌نامه خود را یک‌بار بارگذاری کنید، سپس جای نام شرکت‌کننده را تنظیم نمایید. هر ذخیره یک نسخه
+          تازه می‌سازد تا گواهی‌نامه‌های پیشین قابل بازسازی بمانند.
         </p>
       </div>
 
       <TemplateUpload />
 
       {templates.length === 0 ? (
-        <EmptyState title="No templates yet" body="Upload certificate artwork above to create the first template." />
+        <EmptyState
+          title="هنوز قالبی نیست"
+          body="طرح گواهی‌نامه را از بخش بالا بارگذاری کنید تا نخستین قالب ساخته شود."
+        />
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -38,7 +47,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
               <Link
                 key={template.id}
                 href={`/admin/templates?templateId=${template.id}`}
-                className={`group rounded-xl border bg-white p-3 transition hover:border-brand/50 ${
+                className={`group rounded-xl border bg-surface p-3 transition-colors hover:border-brand/50 ${
                   selected?.id === template.id ? "border-brand/60 ring-1 ring-brand/20" : "border-line"
                 }`}
               >
@@ -47,19 +56,23 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
                   <img
                     src={`/api/admin/templates/${template.id}/file`}
                     alt={template.name}
+                    loading="lazy"
+                    decoding="async"
                     className="h-32 w-full object-cover"
                   />
                 </div>
                 <div className="mt-2 flex items-center justify-between gap-2">
-                  <p className="truncate text-sm font-medium text-ink">{template.name}</p>
+                  <p className="truncate text-[13px] font-medium text-ink">{template.name}</p>
                   <div className="flex shrink-0 gap-1">
-                    <Badge tone={template.status === "ready" ? "ok" : "warn"}>{template.status}</Badge>
-                    {template.isDefault && <Badge tone="brand">default</Badge>}
+                    <Badge tone={template.status === "ready" ? "success" : "warning"}>
+                      {template.status === "ready" ? "آماده" : "ناتمام"}
+                    </Badge>
+                    {template.isDefault && <Badge tone="brand">پیش‌فرض</Badge>}
                   </div>
                 </div>
                 <p className="mt-1 text-[11px] text-ink-faint">
-                  v{template.versions[0]?.version ?? 1} · {template.width}×{template.height}px ·{" "}
-                  {timeAgo(template.updatedAt)}
+                  نسخه {faNum(template.versions[0]?.version ?? 1)} · {faNum(template.width)}×{faNum(template.height)} پیکسل ·{" "}
+                  {faDateTime(template.updatedAt)}
                 </p>
               </Link>
             ))}
@@ -68,8 +81,8 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
           {selected && (
             <Card>
               <CardHeader
-                title="Field layout"
-                subtitle="Click a box to select it, then adjust its position, size and typography."
+                title="جای نام شرکت‌کننده"
+                description="روی کادر بزنید تا انتخاب شود، سپس جای آن، اندازه و فونت را تنظیم کنید."
               />
               <div className="p-4">
                 <TemplateEditor

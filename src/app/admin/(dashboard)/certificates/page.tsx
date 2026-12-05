@@ -3,10 +3,17 @@ import { Stat } from "@/components/ui/kit";
 import { CertificateTable, type CertificateRow } from "@/components/admin/certificate-table";
 import { db } from "@/lib/db";
 import { formatInZone } from "@/lib/dates";
+import { faNum } from "@/lib/fa";
 
 export const dynamic = "force-dynamic";
 
-export default async function CertificatesPage({ searchParams }: { searchParams: Promise<{ webinarId?: string }> }) {
+export const metadata = { title: "گواهی‌نامه‌ها" };
+
+export default async function CertificatesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ webinarId?: string }>;
+}) {
   const { webinarId } = await searchParams;
 
   const [certificates, webinars] = await Promise.all([
@@ -17,7 +24,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
         webinar: { select: { title: true, timezone: true } },
       },
       orderBy: { issueDate: "desc" },
-      take: 1000,
+      take: 500,
     }),
     db.webinar.findMany({ orderBy: { startsAt: "desc" }, select: { id: true, title: true } }),
   ]);
@@ -35,35 +42,41 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
   }));
 
   const active = rows.filter((row) => row.status === "active").length;
-  const failedEmails = rows.filter((row) => row.emailStatus === "failed").length;
+  const emailed = rows.filter((row) => row.emailStatus === "sent").length;
 
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Certificates</h1>
-      <p className="mt-1 text-sm text-ink-muted">Download, verify or revoke issued certificates.</p>
+      <h1 className="text-[22px] font-bold text-ink">گواهی‌نامه‌ها</h1>
+      <p className="mt-1 text-[13px] text-ink-muted">
+        گواهی‌نامه‌های صادرشده را دانلود، تأیید یا باطل کنید.
+      </p>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
-        <Stat label="Issued" value={String(rows.length)} hint="All time" />
-        <Stat label="Valid" value={String(active)} hint="Verifiable right now" />
-        <Stat label="Email failures" value={String(failedEmails)} hint="Retry from the emails screen" />
+        <Stat label="صادر شده" value={faNum(rows.length)} hint="از آغاز" />
+        <Stat label="معتبر" value={faNum(active)} hint="قابل تأیید در این لحظه" />
+        <Stat label="ارسال‌شده با ایمیل" value={faNum(emailed)} hint="به شرکت‌کننده رسیده" />
       </div>
 
-      <div className="mt-5 flex flex-wrap gap-2 text-xs">
+      <div className="mt-5 flex flex-wrap gap-2 text-[12px]">
         <Link
           href="/admin/certificates"
-          className={`rounded-lg border px-3 py-1.5 ${!webinarId ? "border-brand bg-brand/5 text-brand-deep" : "border-line bg-white text-ink-soft"}`}
+          className={`rounded-lg border px-3 py-1.5 ${
+            !webinarId ? "border-brand bg-brand-soft text-brand" : "border-line bg-surface text-ink-soft"
+          }`}
         >
-          All webinars
+          همه وبینارها
         </Link>
         {webinars.slice(0, 6).map((webinar) => (
           <Link
             key={webinar.id}
             href={`/admin/certificates?webinarId=${webinar.id}`}
             className={`rounded-lg border px-3 py-1.5 ${
-              webinarId === webinar.id ? "border-brand bg-brand/5 text-brand-deep" : "border-line bg-white text-ink-soft"
+              webinarId === webinar.id
+                ? "border-brand bg-brand-soft text-brand"
+                : "border-line bg-surface text-ink-soft"
             }`}
           >
-            {webinar.title.length > 38 ? `${webinar.title.slice(0, 38)}…` : webinar.title}
+            {webinar.title.length > 34 ? `${webinar.title.slice(0, 34)}…` : webinar.title}
           </Link>
         ))}
       </div>
