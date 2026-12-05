@@ -3,7 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "overrides": {
-    "ws": "^8.23.0"
+    "ws": "^8.23.0",
+    "tar": "^8.0.2",
+    "postcss": "^8.5.18",
+    "deepmerge-ts": "^8.0.0",
+    "effect": "^3.22.1"
   },
   "scripts": {
     "dev": "next dev -p 3000",
