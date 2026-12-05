@@ -77,7 +77,16 @@ export function ButtonLink({
 
 /* --------------------------------------------------------------- Badge --- */
 
-export type BadgeTone = "neutral" | "success" | "warning" | "danger" | "brand" | "info";
+export type BadgeTone =
+  | "neutral"
+  | "success"
+  | "warning"
+  | "danger"
+  | "brand"
+  | "info"
+  | "ok"
+  | "warn"
+  | "muted";
 
 const badgeTones: Record<BadgeTone, string> = {
   neutral: "bg-muted-surface text-ink-soft border-line",
@@ -86,6 +95,9 @@ const badgeTones: Record<BadgeTone, string> = {
   danger: "bg-danger-soft text-danger border-danger/20",
   brand: "bg-tint-strong text-brand border-brand/15",
   info: "bg-tint text-ink-soft border-line",
+  ok: "bg-success-soft text-success border-success/20",
+  warn: "bg-warning-soft text-warning border-warning/20",
+  muted: "bg-muted-surface text-ink-soft border-line",
 };
 
 export function Badge({
@@ -155,17 +167,20 @@ export function Card({ children, className }: { children: ReactNode; className?:
 export function CardHeader({
   title,
   description,
+  subtitle,
   action,
 }: {
   title: ReactNode;
   description?: ReactNode;
+  subtitle?: ReactNode;
   action?: ReactNode;
 }) {
+  const supporting = description ?? subtitle;
   return (
     <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
       <div>
         <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
-        {description ? <p className="mt-1 text-[13px] text-ink-muted">{description}</p> : null}
+        {supporting ? <p className="mt-1 text-[13px] text-ink-muted">{supporting}</p> : null}
       </div>
       {action}
     </div>
@@ -179,6 +194,7 @@ export function Field({
   hint,
   error,
   required,
+  htmlFor,
   children,
   className,
 }: {
@@ -186,12 +202,13 @@ export function Field({
   hint?: string;
   error?: string;
   required?: boolean;
+  htmlFor?: string;
   children: ReactNode;
   className?: string;
 }) {
   return (
     <div className={cn("space-y-1.5", className)}>
-      <label className="block text-[13px] font-medium text-ink">
+      <label htmlFor={htmlFor} className="block text-[13px] font-medium text-ink">
         {label}
         {required ? <span className="ml-0.5 text-danger">*</span> : null}
       </label>

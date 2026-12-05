@@ -17,7 +17,7 @@ export async function writeAudit({ actor, action, entity, entityId, metadata }: 
         actorId: actor?.id ?? null,
         actorEmail: actor?.email ?? "system",
         action,
-        entity,
+        entityType: entity,
         entityId: entityId ?? null,
         metadata: JSON.stringify(metadata ?? {}),
       },
