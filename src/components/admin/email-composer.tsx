@@ -3,15 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, selectClass } from "@/components/ui/kit";
-
-const KINDS = [
-  { value: "confirmation", label: "Confirmation" },
-  { value: "reminder_24h", label: "24-hour reminder" },
-  { value: "day_of", label: "Day-of reminder" },
-  { value: "start_notice", label: "Starting soon notice" },
-  { value: "certificate", label: "Certificate ready" },
-  { value: "thank_you", label: "Thank you / follow-up" },
-];
+import { EMAIL_KIND, ERROR_FA, faNum } from "@/lib/fa";
 
 export function EmailComposer({ webinars }: { webinars: Array<{ id: string; title: string }> }) {
   const router = useRouter();
@@ -19,10 +11,12 @@ export function EmailComposer({ webinars }: { webinars: Array<{ id: string; titl
   const [kind, setKind] = useState("reminder_24h");
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
+  const [failed, setFailed] = useState(false);
 
   async function queue() {
     setBusy("queue");
     setNotice("");
+    setFailed(false);
     try {
       const response = await fetch("/api/admin/emails/queue", {
         method: "POST",
@@ -30,15 +24,16 @@ export function EmailComposer({ webinars }: { webinars: Array<{ id: string; titl
         body: JSON.stringify({ webinarId, kind }),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error?.message ?? "Could not queue emails");
+      if (!response.ok) throw new Error(payload?.error?.message ?? ERROR_FA.generic);
       setNotice(
         payload.data.jobs === 0
-          ? "No eligible recipients for this email type."
-          : `Queued ${payload.data.jobs} email(s); ${payload.data.sent} sent, ${payload.data.failed} failed.`
+          ? "برای این نوع ایمیل گیرنده واجد شرایط وجود ندارد."
+          : `${faNum(payload.data.jobs)} ایمیل در صف قرار گرفت؛ ${faNum(payload.data.sent)} ارسال شد و ${faNum(payload.data.failed)} ناموفق بود.`
       );
       router.refresh();
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not queue emails");
+    } catch {
+      setFailed(true);
+      setNotice(ERROR_FA.network);
     } finally {
       setBusy("");
     }
@@ -47,51 +42,65 @@ export function EmailComposer({ webinars }: { webinars: Array<{ id: string; titl
   async function drain() {
     setBusy("drain");
     setNotice("");
+    setFailed(false);
     try {
       const response = await fetch("/api/admin/emails/process", { method: "POST" });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error?.message ?? "Could not process queue");
-      setNotice(`Processed ${payload.data.processed} job(s): ${payload.data.sent} sent, ${payload.data.failed} failed.`);
+      if (!response.ok) throw new Error(payload?.error?.message ?? ERROR_FA.generic);
+      setNotice(
+        `${faNum(payload.data.processed)} ایمیل پردازش شد؛ ${faNum(payload.data.sent)} ارسال و ${faNum(payload.data.failed)} ناموفق.`
+      );
       router.refresh();
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not process queue");
+    } catch {
+      setFailed(true);
+      setNotice(ERROR_FA.network);
     } finally {
       setBusy("");
     }
   }
 
   return (
-    <div className="rounded-xl border border-line bg-white p-4">
-      <p className="text-sm font-semibold text-ink">Send a notification batch</p>
-      <p className="mt-1 text-xs text-ink-muted">
-        Emails go to each participant individually in small batches. Certificate emails only reach participants with an
-        issued certificate.
+    <div className="rounded-xl border border-line bg-surface p-4">
+      <p className="text-[13.5px] font-semibold text-ink">ارسال گروهی اطلاعیه</p>
+      <p className="mt-1 text-[12px] leading-[1.85] text-ink-muted">
+        ایمیل‌ها به‌صورت جداگانه و در بسته‌های کوچک برای هر شرکت‌کننده ارسال می‌شوند. ایمیل گواهی‌نامه فقط برای کسانی
+        ارسال می‌شود که گواهی‌نامه‌شان ساخته شده است.
       </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_200px_auto]">
-        <select value={webinarId} onChange={(event) => setWebinarId(event.target.value)} className={`${selectClass} h-9`} aria-label="Webinar">
+        <select
+          value={webinarId}
+          onChange={(event) => setWebinarId(event.target.value)}
+          className={`${selectClass} h-9`}
+          aria-label="وبینار"
+        >
           {webinars.map((webinar) => (
             <option key={webinar.id} value={webinar.id}>
               {webinar.title}
             </option>
           ))}
         </select>
-        <select value={kind} onChange={(event) => setKind(event.target.value)} className={`${selectClass} h-9`} aria-label="Email type">
-          {KINDS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
+        <select
+          value={kind}
+          onChange={(event) => setKind(event.target.value)}
+          className={`${selectClass} h-9`}
+          aria-label="نوع ایمیل"
+        >
+          {Object.entries(EMAIL_KIND).map(([value, text]) => (
+            <option key={value} value={value}>
+              {text}
             </option>
           ))}
         </select>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="primary" onClick={queue} disabled={!webinarId || busy !== ""}>
-            {busy === "queue" ? "Queuing…" : "Queue & send"}
+            {busy === "queue" ? "در حال صف‌بندی…" : "صف‌بندی و ارسال"}
           </Button>
           <Button size="sm" variant="secondary" onClick={drain} disabled={busy !== ""}>
-            {busy === "drain" ? "Working…" : "Drain queue"}
+            {busy === "drain" ? "در حال پردازش…" : "پردازش صف"}
           </Button>
         </div>
       </div>
-      {notice && <p className="mt-2 text-xs text-ink-soft">{notice}</p>}
+      {notice && <p className={`mt-2 text-[12px] ${failed ? "text-danger" : "text-ink-soft"}`}>{notice}</p>}
     </div>
   );
 }
@@ -112,8 +121,13 @@ export function RetryButton({ jobId }: { jobId: string }) {
   }
 
   return (
-    <button type="button" onClick={retry} disabled={busy} className="text-brand hover:underline disabled:opacity-50">
-      {busy ? "Retrying…" : "Retry"}
+    <button
+      type="button"
+      onClick={retry}
+      disabled={busy}
+      className="text-brand hover:underline disabled:opacity-50"
+    >
+      {busy ? "در حال تلاش دوباره…" : "تلاش دوباره"}
     </button>
   );
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Button, EmptyState, inputClass, statusTone } from "@/components/ui/kit";
+import { CERTIFICATE_STATUS, EMAIL_STATUS, ERROR_FA, faNum } from "@/lib/fa";
 
 export type CertificateRow = {
   certificateId: string;
@@ -16,6 +17,8 @@ export type CertificateRow = {
   revokeReason: string | null;
 };
 
+const PAGE = 25;
+
 export function CertificateTable({ rows }: { rows: CertificateRow[] }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -23,6 +26,8 @@ export function CertificateTable({ rows }: { rows: CertificateRow[] }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [page, setPage] = useState(1);
 
   const needle = query.trim().toLowerCase();
   const visible = rows.filter(
@@ -33,10 +38,14 @@ export function CertificateTable({ rows }: { rows: CertificateRow[] }) {
       row.participantEmail.toLowerCase().includes(needle) ||
       row.webinarTitle.toLowerCase().includes(needle)
   );
+  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE));
+  const current = Math.min(page, pageCount);
+  const pageRows = visible.slice((current - 1) * PAGE, current * PAGE);
 
   async function revoke(certificateId: string) {
     setBusy(true);
     setNotice("");
+    setFailed(false);
     try {
       const response = await fetch(`/api/admin/certificates/${certificateId}/revoke`, {
         method: "POST",
@@ -44,20 +53,26 @@ export function CertificateTable({ rows }: { rows: CertificateRow[] }) {
         body: JSON.stringify({ reason }),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error?.message ?? "Could not revoke");
-      setNotice(`${certificateId} revoked. Verification now shows it as invalid.`);
+      if (!response.ok) throw new Error(payload?.error?.message ?? ERROR_FA.generic);
+      setNotice(`گواهی‌نامه ${certificateId} باطل شد؛ در صفحه تأیید به‌عنوان نامعتبر نمایش داده می‌شود.`);
       setRevoking(null);
       setReason("");
       router.refresh();
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not revoke");
+    } catch {
+      setFailed(true);
+      setNotice(ERROR_FA.network);
     } finally {
       setBusy(false);
     }
   }
 
   if (rows.length === 0) {
-    return <EmptyState title="No certificates yet" description="Mark attendance and generate certificates from the attendance board." />;
+    return (
+      <EmptyState
+        title="هنوز گواهی‌نامه‌ای ساخته نشده"
+        body="حضور شرکت‌کنندگان را در صفحه حضور و غیاب ثبت کنید و سپس گواهی‌نامه‌ها را بسازید."
+      />
+    );
   }
 
   return (
@@ -65,50 +80,61 @@ export function CertificateTable({ rows }: { rows: CertificateRow[] }) {
       <div className="flex flex-wrap items-center gap-2">
         <input
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search participant, certificate ID or webinar"
-          className={`${inputClass} h-9 w-80`}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setPage(1);
+          }}
+          placeholder="جست‌وجوی نام، کد گواهی‌نامه یا وبینار"
+          className={`${inputClass} h-9 w-full sm:w-80`}
         />
-        <span className="text-xs text-ink-faint">{visible.length} shown</span>
+        <span className="text-[11.5px] text-ink-faint">{faNum(visible.length)} مورد</span>
       </div>
-      {notice && <p className="mt-2 text-xs text-ink-soft">{notice}</p>}
+      {notice && <p className={`mt-2 text-[12px] ${failed ? "text-danger" : "text-ink-soft"}`}>{notice}</p>}
 
-      <div className="mt-4 overflow-x-auto rounded-xl border border-line bg-white">
-        <table className="w-full min-w-[900px] text-left text-sm">
-          <thead className="border-b border-line bg-tint text-[11px] uppercase tracking-[0.08em] text-ink-faint">
+      <div className="mt-4 overflow-x-auto rounded-xl border border-line bg-surface">
+        <table className="w-full min-w-[900px] text-right text-[13px]">
+          <thead className="border-b border-line bg-tint text-[11.5px] text-ink-faint">
             <tr>
-              <th className="px-4 py-2.5 font-medium">Certificate</th>
-              <th className="px-4 py-2.5 font-medium">Participant</th>
-              <th className="px-4 py-2.5 font-medium">Webinar</th>
-              <th className="px-4 py-2.5 font-medium">Issued</th>
-              <th className="px-4 py-2.5 font-medium">Status</th>
-              <th className="px-4 py-2.5 font-medium">Email</th>
-              <th className="px-4 py-2.5 font-medium">Actions</th>
+              <th className="px-4 py-2.5 font-medium">کد گواهی‌نامه</th>
+              <th className="px-4 py-2.5 font-medium">شرکت‌کننده</th>
+              <th className="px-4 py-2.5 font-medium">وبینار</th>
+              <th className="px-4 py-2.5 font-medium">تاریخ صدور</th>
+              <th className="px-4 py-2.5 font-medium">وضعیت</th>
+              <th className="px-4 py-2.5 font-medium">ایمیل</th>
+              <th className="px-4 py-2.5 font-medium">عملیات</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {visible.map((row) => (
+            {pageRows.map((row) => (
               <tr key={row.certificateId} className="hover:bg-tint/50">
-                <td className="px-4 py-2.5 font-mono text-xs text-ink">{row.certificateId}</td>
+                <td dir="ltr" className="px-4 py-2.5 text-right font-mono text-[11.5px] text-ink">
+                  {row.certificateId}
+                </td>
                 <td className="px-4 py-2.5">
                   <p className="font-medium text-ink">{row.participantName}</p>
-                  <p className="text-[11px] text-ink-faint">{row.participantEmail}</p>
+                  <p dir="ltr" className="text-right text-[11px] text-ink-faint">
+                    {row.participantEmail}
+                  </p>
                 </td>
-                <td className="px-4 py-2.5 text-xs text-ink-soft">{row.webinarTitle}</td>
+                <td className="px-4 py-2.5 text-[12px] text-ink-soft">{row.webinarTitle}</td>
                 <td className="px-4 py-2.5 text-[11px] text-ink-faint">{row.issuedAt}</td>
                 <td className="px-4 py-2.5">
-                  <Badge tone={statusTone(row.status)}>{row.status}</Badge>
+                  <Badge tone={statusTone(row.status)}>
+                    {CERTIFICATE_STATUS[row.status] ?? row.status}
+                  </Badge>
                 </td>
                 <td className="px-4 py-2.5">
-                  <Badge tone={statusTone(row.emailStatus)}>{row.emailStatus.replace(/_/g, " ")}</Badge>
+                  <Badge tone={statusTone(row.emailStatus)}>
+                    {EMAIL_STATUS[row.emailStatus] ?? row.emailStatus}
+                  </Badge>
                 </td>
                 <td className="px-4 py-2.5">
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2 text-[12px]">
                     <a href={row.downloadUrl} className="text-brand hover:underline">
-                      PDF
+                      دانلود PDF
                     </a>
                     <a href={`/verify/${row.certificateId}`} className="text-brand hover:underline">
-                      Verify
+                      تأیید
                     </a>
                     {row.status !== "revoked" && (
                       <button
@@ -116,7 +142,7 @@ export function CertificateTable({ rows }: { rows: CertificateRow[] }) {
                         onClick={() => setRevoking(revoking === row.certificateId ? null : row.certificateId)}
                         className="text-danger hover:underline"
                       >
-                        Revoke
+                        باطل کردن
                       </button>
                     )}
                   </div>
@@ -125,26 +151,59 @@ export function CertificateTable({ rows }: { rows: CertificateRow[] }) {
                       <input
                         value={reason}
                         onChange={(event) => setReason(event.target.value)}
-                        placeholder="Reason for revocation"
-                        className={`${inputClass} h-8 w-56 text-xs`}
+                        placeholder="دلیل باطل کردن"
+                        className={`${inputClass} h-8 w-56 text-[12px]`}
                       />
                       <div className="flex gap-1.5">
-                        <Button size="sm" variant="danger" disabled={busy || reason.trim().length < 4} onClick={() => revoke(row.certificateId)}>
-                          Confirm
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          disabled={busy || reason.trim().length < 4}
+                          onClick={() => revoke(row.certificateId)}
+                        >
+                          تأیید باطل کردن
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => setRevoking(null)}>
-                          Cancel
+                          انصراف
                         </Button>
                       </div>
                     </div>
                   )}
-                  {row.revokeReason && <p className="mt-1 text-[11px] text-ink-faint">Revoked: {row.revokeReason}</p>}
+                  {row.revokeReason && (
+                    <p className="mt-1 text-[11px] text-ink-faint">دلیل باطل شدن: {row.revokeReason}</p>
+                  )}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {pageCount > 1 && (
+        <div className="mt-3 flex items-center justify-between text-[12px] text-ink-soft">
+          <span>
+            صفحه {faNum(current)} از {faNum(pageCount)}
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={current === 1}
+              onClick={() => setPage(current - 1)}
+              className="rounded-md border border-line px-2.5 py-1 disabled:opacity-40"
+            >
+              قبلی
+            </button>
+            <button
+              type="button"
+              disabled={current === pageCount}
+              onClick={() => setPage(current + 1)}
+              className="rounded-md border border-line px-2.5 py-1 disabled:opacity-40"
+            >
+              بعدی
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
