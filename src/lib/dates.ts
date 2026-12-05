@@ -97,6 +97,14 @@ export function addHours(date: Date, hours: number): Date {
   return new Date(date.getTime() + hours * 3_600_000);
 }
 
+/** Parse a datetime-local string as wall-clock time in the given timezone. */
+export function parseLocalDateTime(value: string, timeZone: string): Date {
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!match) return new Date(value);
+  const [, y, m, d, hh, mm] = match;
+  return zonedTimeToUtc(Number(y), Number(m), Number(d), Number(hh), Number(mm), timeZone);
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
