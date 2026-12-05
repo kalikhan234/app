@@ -3,7 +3,7 @@ import { getSessionUser } from "@/lib/auth";
 import { AdminShell } from "@/components/admin/shell";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "FREVO Management" };
+export const metadata = { title: "مدیریت فریوو" };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser();

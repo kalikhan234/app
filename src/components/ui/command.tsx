@@ -30,8 +30,8 @@ function Command({
 }
 
 function CommandDialog({
-  title = "Command Palette",
-  description = "Search for a command to run...",
+  title = "جستجوی سریع",
+  description = "برای جستجو تایپ کنید...",
   children,
   className,
   showCloseButton = true,
