@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { LogoMark, cn } from "@/components/ui/kit";
+import { ROLE_LABEL } from "@/lib/fa";
 
 const ICONS: Record<string, string> = {
   dashboard: "M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5",
@@ -20,22 +21,31 @@ const ICONS: Record<string, string> = {
 };
 
 const NAV = [
-  { href: "/admin", label: "Dashboard", icon: "dashboard" },
-  { href: "/admin/webinars", label: "Webinars", icon: "webinars" },
-  { href: "/admin/registrations", label: "Registrations", icon: "registrations" },
-  { href: "/admin/participants", label: "Participants", icon: "participants" },
-  { href: "/admin/attendance", label: "Attendance", icon: "attendance" },
-  { href: "/admin/certificates", label: "Certificates", icon: "certificates" },
-  { href: "/admin/templates", label: "Templates", icon: "templates" },
-  { href: "/admin/emails", label: "Emails", icon: "emails" },
-  { href: "/admin/settings", label: "Settings", icon: "settings" },
-  { href: "/admin/audit", label: "Audit log", icon: "audit" },
-  { href: "/admin/users", label: "Users", icon: "users" },
+  { href: "/admin", label: "داشبورد", icon: "dashboard" },
+  { href: "/admin/webinars", label: "وبینارها", icon: "webinars" },
+  { href: "/admin/registrations", label: "ثبت‌نام‌ها", icon: "registrations" },
+  { href: "/admin/participants", label: "شرکت‌کنندگان", icon: "participants" },
+  { href: "/admin/attendance", label: "حضور و غیاب", icon: "attendance" },
+  { href: "/admin/certificates", label: "گواهی‌نامه‌ها", icon: "certificates" },
+  { href: "/admin/templates", label: "قالب گواهی‌نامه", icon: "templates" },
+  { href: "/admin/emails", label: "ایمیل‌ها", icon: "emails" },
+  { href: "/admin/settings", label: "تنظیمات", icon: "settings" },
+  { href: "/admin/audit", label: "گزارش رویدادها", icon: "audit" },
+  { href: "/admin/users", label: "کاربران", icon: "users" },
 ];
 
 function Icon({ name, className }: { name: string; className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
       <path d={ICONS[name] ?? ICONS.dashboard} />
     </svg>
   );
@@ -55,27 +65,32 @@ export function AdminShell({
 
   async function signOut() {
     setSigningOut(true);
-    await fetch("/api/auth/logout", { method: "POST" });
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      /* even offline, send the user to the login screen */
+    }
     router.replace("/admin/login");
     router.refresh();
   }
 
   return (
-    <div className="min-h-screen bg-canvas lg:grid lg:grid-cols-[248px_1fr]">
+    <div className="min-h-screen bg-canvas lg:grid lg:grid-cols-[240px_1fr]">
       <aside
         className={cn(
-          "border-b border-line bg-white lg:min-h-screen lg:border-b-0 lg:border-r",
+          "border-b border-line bg-surface lg:min-h-screen lg:border-b-0 lg:border-l",
           open ? "block" : "hidden lg:block"
         )}
       >
         <div className="flex items-center gap-2.5 px-5 py-5">
           <LogoMark size={30} />
           <div>
-            <p className="text-sm font-semibold tracking-[-0.01em] text-ink">FREVO</p>
-            <p className="text-[11px] text-ink-faint">Management</p>
+            <p className="text-sm font-semibold text-ink">فریوو</p>
+            <p className="text-[11px] text-ink-faint">پنل مدیریت</p>
           </div>
         </div>
-        <nav className="px-2.5 pb-4">
+
+        <nav className="px-2.5 pb-4" aria-label="ناوبری پنل مدیریت">
           {NAV.map((item) => {
             const active = item.href === "/admin" ? pathname === "/admin" : pathname.startsWith(item.href);
             return (
@@ -84,7 +99,7 @@ export function AdminShell({
                 href={item.href}
                 onClick={() => setOpen(false)}
                 className={cn(
-                  "mb-0.5 flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition",
+                  "mb-0.5 flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-colors",
                   active ? "bg-brand-soft font-medium text-brand" : "text-ink-soft hover:bg-tint hover:text-ink"
                 )}
               >
@@ -94,27 +109,32 @@ export function AdminShell({
             );
           })}
         </nav>
+
         <div className="border-t border-line px-4 py-4">
           <p className="truncate text-[13px] font-medium text-ink">{user.name}</p>
-          <p className="truncate text-[11px] text-ink-faint">{user.email}</p>
+          <p className="truncate text-[11px] text-ink-faint" dir="ltr">{user.email}</p>
+          <p className="mt-1 text-[11px] text-ink-muted">{ROLE_LABEL[user.role] ?? user.role}</p>
           <button
             onClick={signOut}
             disabled={signingOut}
-            className="mt-2.5 text-[12px] font-medium text-ink-muted underline decoration-line-strong underline-offset-2 hover:text-danger"
+            className="mt-2.5 text-[12px] font-medium text-ink-muted underline decoration-line-strong underline-offset-4 hover:text-danger"
           >
-            {signingOut ? "Signing out…" : "Sign out"}
+            {signingOut ? "در حال خروج…" : "خروج از حساب"}
           </button>
         </div>
       </aside>
 
       <div className="min-w-0">
-        <div className="flex items-center justify-between border-b border-line bg-white px-4 py-3 lg:hidden">
-          <span className="text-sm font-semibold text-ink">FREVO Management</span>
-          <button onClick={() => setOpen((v) => !v)} className="rounded-lg border border-line px-3 py-1.5 text-xs text-ink-soft">
-            {open ? "Close" : "Menu"}
+        <div className="flex items-center justify-between border-b border-line bg-surface px-4 py-3 lg:hidden">
+          <span className="text-sm font-semibold text-ink">پنل مدیریت فریوو</span>
+          <button
+            onClick={() => setOpen((value) => !value)}
+            className="rounded-lg border border-line px-3 py-1.5 text-xs text-ink-soft"
+          >
+            {open ? "بستن" : "منو"}
           </button>
         </div>
-        <main className="px-5 py-7 sm:px-8 sm:py-9">{children}</main>
+        <main className="px-4 py-6 sm:px-8 sm:py-8">{children}</main>
       </div>
     </div>
   );
