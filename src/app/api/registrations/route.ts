@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   const limit = await enforceRateLimit(`register:${hashed ?? "anon"}`, 5, 600);
   if (!limit.allowed) {
     return NextResponse.json(
-      { ok: false, error: { code: "rate_limited", message: "Too many attempts. Please try again in a few minutes." } },
+      { ok: false, error: { code: "rate_limited", message: "تلاش‌های زیاد. لطفاً چند دقیقه بعد دوباره تلاش کنید." } },
       { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } }
     );
   }
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ ok: false, error: { code: "bad_request", message: "Invalid request." } }, { status: 400 });
+    return NextResponse.json({ ok: false, error: { code: "bad_request", message: "درخواست نامعتبر است." } }, { status: 400 });
   }
 
   const parsed = registrationSchema.safeParse(body);
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
       if (!fields[key]) fields[key] = issue.message;
     }
     return NextResponse.json(
-      { ok: false, error: { code: "validation_failed", message: "Please check the highlighted fields.", fields } },
+      { ok: false, error: { code: "validation_failed", message: "بخش‌های مشخص‌شده را بررسی کنید.", fields } },
       { status: 422 }
     );
   }
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   const webinar = await db.webinar.findUnique({ where: { id: input.webinarId } });
   if (!webinar || (webinar.status !== "published" && webinar.status !== "completed")) {
     return NextResponse.json(
-      { ok: false, error: { code: "not_found", message: "That webinar is not available." } },
+      { ok: false, error: { code: "not_found", message: "این وبینار در دسترس نیست." } },
       { status: 404 }
     );
   }

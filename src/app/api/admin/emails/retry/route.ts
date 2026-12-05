@@ -10,11 +10,11 @@ export const dynamic = "force-dynamic";
 /** Retry a failed job or every failed job of a batch. */
 export async function POST(request: Request) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "Sign in required." } }, { status: 401 });
+  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "برای ادامه باید وارد شوید." } }, { status: 401 });
 
   const body = (await request.json().catch(() => null)) as { jobId?: string; batchId?: string } | null;
   if (!body?.jobId && !body?.batchId) {
-    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "Nothing to retry." } }, { status: 422 });
+    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "چیزی برای تلاش دوباره نیست." } }, { status: 422 });
   }
 
   const jobs = body.jobId

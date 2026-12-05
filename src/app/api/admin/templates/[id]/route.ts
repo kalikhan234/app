@@ -10,16 +10,16 @@ export const dynamic = "force-dynamic";
 /** Update template metadata and, when fields change, publish a new version. */
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "Sign in required." } }, { status: 401 });
+  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "برای ادامه باید وارد شوید." } }, { status: 401 });
 
   const { id } = await params;
   const template = await db.certificateTemplate.findUnique({ where: { id }, include: { versions: { orderBy: { version: "desc" }, take: 1 } } });
-  if (!template) return NextResponse.json({ ok: false, error: { code: "not_found", message: "Template not found." } }, { status: 404 });
+  if (!template) return NextResponse.json({ ok: false, error: { code: "not_found", message: "طرح یافت نشد." } }, { status: 404 });
 
   const body = (await request.json().catch(() => null)) as
     | { name?: string; status?: string; isDefault?: boolean; fields?: CertificateField[]; note?: string }
     | null;
-  if (!body) return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "Nothing to update." } }, { status: 422 });
+  if (!body) return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "چیزی برای به‌روزرسانی نیست." } }, { status: 422 });
 
   const data: Record<string, unknown> = {};
   if (typeof body.name === "string" && body.name.trim()) data.name = body.name.trim().slice(0, 120);
@@ -35,7 +35,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (Array.isArray(body.fields)) {
     const fields = normalizeFields(body.fields);
     if (fields.length === 0) {
-      return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "The template needs at least one field." } }, { status: 422 });
+      return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "طرح باید حداقل یک جایگاه متن داشته باشد." } }, { status: 422 });
     }
     const fieldsJson = JSON.stringify(fields);
     const latestJson = template.versions[0]?.fieldsJson ?? template.fieldsJson;
@@ -65,7 +65,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "Sign in required." } }, { status: 401 });
+  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "برای ادامه باید وارد شوید." } }, { status: 401 });
 
   const { id } = await params;
   const used = await db.certificate.count({ where: { templateId: id } });

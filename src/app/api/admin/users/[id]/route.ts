@@ -8,22 +8,22 @@ export const dynamic = "force-dynamic";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "Sign in required." } }, { status: 401 });
+  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "برای ادامه باید وارد شوید." } }, { status: 401 });
   if (user.role !== "super_admin") {
-    return NextResponse.json({ ok: false, error: { code: "forbidden", message: "Only a super admin can change users." } }, { status: 403 });
+    return NextResponse.json({ ok: false, error: { code: "forbidden", message: "فقط مدیر ارشد می‌تواند مدیران را تغییر دهد." } }, { status: 403 });
   }
 
   const { id } = await params;
   const body = (await request.json().catch(() => null)) as { active?: boolean; role?: string; password?: string } | null;
-  if (!body) return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "Nothing to update." } }, { status: 422 });
+  if (!body) return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "چیزی برای به‌روزرسانی نیست." } }, { status: 422 });
 
   const target = await db.adminUser.findUnique({ where: { id } });
-  if (!target) return NextResponse.json({ ok: false, error: { code: "not_found", message: "User not found." } }, { status: 404 });
+  if (!target) return NextResponse.json({ ok: false, error: { code: "not_found", message: "مدیر یافت نشد." } }, { status: 404 });
 
   const data: Record<string, unknown> = {};
   if (typeof body.active === "boolean") {
     if (target.id === user.id && body.active === false) {
-      return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "You cannot deactivate your own account." } }, { status: 422 });
+      return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "نمی‌توانید حساب خودتان را غیرفعال کنید." } }, { status: 422 });
     }
     data.active = body.active;
   }
@@ -31,7 +31,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (typeof body.password === "string" && body.password.length >= 10) data.passwordHash = hashPassword(body.password);
 
   if (Object.keys(data).length === 0) {
-    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "Nothing to update." } }, { status: 422 });
+    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "چیزی برای به‌روزرسانی نیست." } }, { status: 422 });
   }
 
   await db.adminUser.update({ where: { id }, data });

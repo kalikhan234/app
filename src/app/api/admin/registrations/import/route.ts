@@ -31,18 +31,18 @@ function splitCsvLine(line: string): string[] {
 /** Import participants from CSV (firstName,lastName,email) for one webinar. */
 export async function POST(request: Request) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "Sign in required." } }, { status: 401 });
+  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "برای ادامه باید وارد شوید." } }, { status: 401 });
 
   const body = (await request.json().catch(() => null)) as { webinarId?: string; csv?: string; sendConfirmation?: boolean } | null;
   if (!body?.webinarId || !body?.csv) {
-    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "Choose a webinar and paste CSV rows." } }, { status: 422 });
+    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "وبینار را انتخاب و ردیف‌های CSV را بچسبانید." } }, { status: 422 });
   }
   const webinar = await db.webinar.findUnique({ where: { id: body.webinarId } });
-  if (!webinar) return NextResponse.json({ ok: false, error: { code: "not_found", message: "Webinar not found." } }, { status: 404 });
+  if (!webinar) return NextResponse.json({ ok: false, error: { code: "not_found", message: "وبینار یافت نشد." } }, { status: 404 });
 
   const lines = body.csv.split(/\r?\n/).filter((line) => line.trim().length > 0);
   if (lines.length === 0) {
-    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "The file is empty." } }, { status: 422 });
+    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "فایل خالی است." } }, { status: 422 });
   }
 
   const header = splitCsvLine(lines[0]).map((h) => h.toLowerCase().replace(/[\s_-]/g, ""));

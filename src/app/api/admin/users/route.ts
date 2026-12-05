@@ -9,9 +9,9 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "Sign in required." } }, { status: 401 });
+  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "برای ادامه باید وارد شوید." } }, { status: 401 });
   if (user.role !== "super_admin") {
-    return NextResponse.json({ ok: false, error: { code: "forbidden", message: "Only a super admin can add users." } }, { status: 403 });
+    return NextResponse.json({ ok: false, error: { code: "forbidden", message: "فقط مدیر ارشد می‌تواند مدیر اضافه کند." } }, { status: 403 });
   }
 
   const body = (await request.json().catch(() => null)) as { name?: string; email?: string; password?: string; role?: string } | null;
@@ -22,14 +22,14 @@ export async function POST(request: Request) {
 
   if (!name || !isValidEmail(email) || password.length < 10) {
     return NextResponse.json(
-      { ok: false, error: { code: "validation_failed", message: "Provide a name, a valid email and a password of at least 10 characters." } },
+      { ok: false, error: { code: "validation_failed", message: "نام، ایمیل معتبر و رمز عبور حداقل ۱۰ حرفی وارد کنید." } },
       { status: 422 }
     );
   }
 
   const existing = await db.adminUser.findUnique({ where: { email } });
   if (existing) {
-    return NextResponse.json({ ok: false, error: { code: "conflict", message: "That email already has an account." } }, { status: 409 });
+    return NextResponse.json({ ok: false, error: { code: "conflict", message: "این ایمیل قبلاً حساب دارد." } }, { status: 409 });
   }
 
   const created = await db.adminUser.create({ data: { name, email, passwordHash: hashPassword(password), role } });

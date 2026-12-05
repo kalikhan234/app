@@ -13,7 +13,7 @@ export const maxDuration = 60;
  */
 export async function GET(request: Request) {
   if (!cronAuthorized(request.headers.get("x-cron-secret") ?? request.headers.get("authorization"))) {
-    return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "Invalid cron secret." } }, { status: 401 });
+    return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "کلید زمان‌بندی نامعتبر است." } }, { status: 401 });
   }
   const result = await runSchedulerTick();
   return NextResponse.json({ ok: true, data: result, at: new Date().toISOString() });

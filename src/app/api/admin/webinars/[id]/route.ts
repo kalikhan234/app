@@ -11,11 +11,11 @@ export const dynamic = "force-dynamic";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "Sign in required." } }, { status: 401 });
+  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "برای ادامه باید وارد شوید." } }, { status: 401 });
 
   const { id } = await params;
   const existing = await db.webinar.findUnique({ where: { id } });
-  if (!existing) return NextResponse.json({ ok: false, error: { code: "not_found", message: "Webinar not found." } }, { status: 404 });
+  if (!existing) return NextResponse.json({ ok: false, error: { code: "not_found", message: "وبینار یافت نشد." } }, { status: 404 });
 
   const body = await request.json().catch(() => null);
   const parsed = webinarSchema.safeParse(body);
@@ -29,7 +29,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   if (data.slug !== existing.slug) {
     const clash = await db.webinar.findUnique({ where: { slug: data.slug } });
-    if (clash) return NextResponse.json({ ok: false, error: { code: "slug_taken", message: "That URL slug is already in use." } }, { status: 409 });
+    if (clash) return NextResponse.json({ ok: false, error: { code: "slug_taken", message: "این نشانی قبلاً استفاده شده است." } }, { status: 409 });
   }
 
   const startsAt = parseLocalDateTime(data.startsAt, data.timezone);
@@ -75,10 +75,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "Sign in required." } }, { status: 401 });
+  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "برای ادامه باید وارد شوید." } }, { status: 401 });
   const { id } = await params;
   const webinar = await db.webinar.findUnique({ where: { id }, include: { _count: { select: { registrations: true, certificates: true } } } });
-  if (!webinar) return NextResponse.json({ ok: false, error: { code: "not_found", message: "Webinar not found." } }, { status: 404 });
+  if (!webinar) return NextResponse.json({ ok: false, error: { code: "not_found", message: "وبینار یافت نشد." } }, { status: 404 });
 
   await db.webinar.delete({ where: { id } });
   await writeAudit({

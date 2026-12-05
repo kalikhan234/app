@@ -8,10 +8,10 @@ export const dynamic = "force-dynamic";
 
 export async function PATCH(request: Request) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "Sign in required." } }, { status: 401 });
+  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "برای ادامه باید وارد شوید." } }, { status: 401 });
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!body) return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "Nothing to update." } }, { status: 422 });
+  if (!body) return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "چیزی برای به‌روزرسانی نیست." } }, { status: 422 });
 
   const values: Record<string, string> = {};
   for (const [key, value] of Object.entries(body)) {
@@ -20,7 +20,7 @@ export async function PATCH(request: Request) {
     values[key] = String(value).slice(0, 500);
   }
   if (Object.keys(values).length === 0) {
-    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "No recognised settings supplied." } }, { status: 422 });
+    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "تنظیمات شناخته‌شده‌ای ارسال نشد." } }, { status: 422 });
   }
 
   await setSettings(values);

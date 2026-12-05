@@ -12,13 +12,13 @@ export const maxDuration = 60;
 /** Issue certificates for every eligible participant of a webinar. */
 export async function POST(request: Request) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "Sign in required." } }, { status: 401 });
+  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "برای ادامه باید وارد شوید." } }, { status: 401 });
 
   const body = (await request.json().catch(() => null)) as { webinarId?: string; registrationIds?: string[]; email?: boolean } | null;
-  if (!body?.webinarId) return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "Choose a webinar." } }, { status: 422 });
+  if (!body?.webinarId) return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "یک وبینار انتخاب کنید." } }, { status: 422 });
 
   const webinar = await db.webinar.findUnique({ where: { id: body.webinarId } });
-  if (!webinar) return NextResponse.json({ ok: false, error: { code: "not_found", message: "Webinar not found." } }, { status: 404 });
+  if (!webinar) return NextResponse.json({ ok: false, error: { code: "not_found", message: "وبینار یافت نشد." } }, { status: 404 });
 
   const registrations = await db.registration.findMany({
     where: {

@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   const limit = await enforceRateLimit(`login:${ipHash(ip) ?? "anon"}`, 8, 900);
   if (!limit.allowed) {
     return NextResponse.json(
-      { ok: false, error: { code: "rate_limited", message: "Too many sign-in attempts. Try again in a few minutes." } },
+      { ok: false, error: { code: "rate_limited", message: "تلاش‌های ورود بیش از حد. چند دقیقه بعد دوباره تلاش کنید." } },
       { status: 429 }
     );
   }
@@ -22,14 +22,14 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ ok: false, error: { code: "bad_request", message: "Invalid request." } }, { status: 400 });
+    return NextResponse.json({ ok: false, error: { code: "bad_request", message: "درخواست نامعتبر است." } }, { status: 400 });
   }
 
   const email = normalizeEmail(body.email ?? "");
   const password = body.password ?? "";
   if (!email || !password) {
     return NextResponse.json(
-      { ok: false, error: { code: "validation_failed", message: "Enter your email and password." } },
+      { ok: false, error: { code: "validation_failed", message: "ایمیل و رمز عبور را وارد کنید." } },
       { status: 422 }
     );
   }
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
   if (!user || !user.active || !verifyPassword(password, user.passwordHash)) {
     await writeAudit({ actor: null, action: "login.failed", entity: "AdminUser", entityId: email, metadata: { ip: ipHash(ip) } });
     return NextResponse.json(
-      { ok: false, error: { code: "invalid_credentials", message: "Email or password is incorrect." } },
+      { ok: false, error: { code: "invalid_credentials", message: "ایمیل یا رمز عبور درست نیست." } },
       { status: 401 }
     );
   }

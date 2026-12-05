@@ -15,16 +15,16 @@ const MAX_BYTES = 8 * 1024 * 1024;
 /** Upload certificate artwork (PNG, JPEG or PDF) and create a versioned template. */
 export async function POST(request: Request) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "Sign in required." } }, { status: 401 });
+  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "برای ادامه باید وارد شوید." } }, { status: 401 });
 
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   const name = String(form?.get("name") ?? "").trim();
   if (!(file instanceof File) || !name) {
-    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "Provide a template name and artwork file." } }, { status: 422 });
+    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "نام طرح و فایل تصویر را ارائه کنید." } }, { status: 422 });
   }
   if (file.size > MAX_BYTES) {
-    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "Artwork must be smaller than 8 MB." } }, { status: 422 });
+    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "حجم تصویر باید کمتر از ۸ مگابایت باشد." } }, { status: 422 });
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
@@ -45,10 +45,10 @@ export async function POST(request: Request) {
       width = Math.round((pageWidth * 96) / 72);
       height = Math.round((pageHeight * 96) / 72);
     } catch {
-      return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "That PDF could not be read." } }, { status: 422 });
+      return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "خواندن این PDF ممکن نشد." } }, { status: 422 });
     }
   } else {
-    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "Upload a PNG, JPEG or PDF." } }, { status: 422 });
+    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "فایل PNG، JPEG یا PDF بارگذاری کنید." } }, { status: 422 });
   }
 
   const makeDefault = String(form?.get("isDefault") ?? "") === "true";

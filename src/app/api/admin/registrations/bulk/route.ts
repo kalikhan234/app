@@ -17,12 +17,12 @@ type Update = {
 /** Bulk attendance / approval updates from the attendance and participant screens. */
 export async function POST(request: Request) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "Sign in required." } }, { status: 401 });
+  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "برای ادامه باید وارد شوید." } }, { status: 401 });
 
   const body = (await request.json().catch(() => null)) as { updates?: Update[] } | null;
   const updates = Array.isArray(body?.updates) ? body!.updates.slice(0, 500) : [];
   if (updates.length === 0) {
-    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "No changes submitted." } }, { status: 422 });
+    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "تغییری ارسال نشد." } }, { status: 422 });
   }
 
   let changed = 0;

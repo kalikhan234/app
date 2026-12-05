@@ -16,20 +16,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ cert
 
   const certificate = await db.certificate.findUnique({ where: { certificateId } });
   if (!certificate) {
-    return NextResponse.json({ ok: false, error: { code: "not_found", message: "Certificate not found." } }, { status: 404 });
+    return NextResponse.json({ ok: false, error: { code: "not_found", message: "گواهی‌نامه یافت نشد." } }, { status: 404 });
   }
 
   const admin = await getSessionUser();
   if (!admin && !verifyDownloadToken(certificateId, token)) {
     return NextResponse.json(
-      { ok: false, error: { code: "forbidden", message: "This download link is invalid or has expired." } },
+      { ok: false, error: { code: "forbidden", message: "این لینک دانلود معتبر نیست یا منقضی شده است." } },
       { status: 403 }
     );
   }
 
   if (certificate.status !== "active") {
     return NextResponse.json(
-      { ok: false, error: { code: "revoked", message: "This certificate is no longer active." } },
+      { ok: false, error: { code: "revoked", message: "این گواهی‌نامه دیگر فعال نیست." } },
       { status: 410 }
     );
   }
@@ -44,7 +44,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ cert
     }
   }
   if (!bytes) {
-    return NextResponse.json({ ok: false, error: { code: "missing", message: "The certificate file is unavailable." } }, { status: 410 });
+    return NextResponse.json({ ok: false, error: { code: "missing", message: "فایل گواهی‌نامه در دسترس نیست." } }, { status: 410 });
   }
 
   const filename = `FREVO-certificate-${certificateId}.pdf`;

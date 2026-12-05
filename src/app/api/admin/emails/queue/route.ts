@@ -12,21 +12,21 @@ const KINDS: EmailKind[] = ["confirmation", "reminder_24h", "day_of", "start_not
 /** Queue a notification batch for one webinar, then drain it immediately. */
 export async function POST(request: Request) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "Sign in required." } }, { status: 401 });
+  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "برای ادامه باید وارد شوید." } }, { status: 401 });
 
   const body = (await request.json().catch(() => null)) as
     | { webinarId?: string; kind?: string; registrationIds?: string[]; sendAt?: string }
     | null;
   if (!body?.webinarId || !body?.kind) {
-    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "Choose a webinar and email type." } }, { status: 422 });
+    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "وبینار و نوع ایمیل را انتخاب کنید." } }, { status: 422 });
   }
   if (!KINDS.includes(body.kind as EmailKind)) {
-    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "Unknown email type." } }, { status: 422 });
+    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "نوع ایمیل ناشناخته است." } }, { status: 422 });
   }
 
   const sendAt = body.sendAt ? new Date(body.sendAt) : undefined;
   if (sendAt && Number.isNaN(sendAt.getTime())) {
-    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "Invalid send time." } }, { status: 422 });
+    return NextResponse.json({ ok: false, error: { code: "validation_failed", message: "زمان ارسال نامعتبر است." } }, { status: 422 });
   }
 
   const batch = await enqueueBatch({

@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "Sign in required." } }, { status: 401 });
+  if (!user) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "برای ادامه باید وارد شوید." } }, { status: 401 });
 
   const body = await request.json().catch(() => null);
   const parsed = webinarSchema.safeParse(body);
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
 
   const existing = await db.webinar.findUnique({ where: { slug: data.slug } });
   if (existing) {
-    return NextResponse.json({ ok: false, error: { code: "slug_taken", message: "That URL slug is already in use." } }, { status: 409 });
+    return NextResponse.json({ ok: false, error: { code: "slug_taken", message: "این نشانی قبلاً استفاده شده است." } }, { status: 409 });
   }
 
   const webinar = await db.webinar.create({

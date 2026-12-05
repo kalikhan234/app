@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   const limit = await enforceRateLimit(`contact:${ipHash(ip) ?? "anon"}`, 3, 3600);
   if (!limit.allowed) {
     return NextResponse.json(
-      { ok: false, error: { code: "rate_limited", message: "Too many messages. Please try again later." } },
+      { ok: false, error: { code: "rate_limited", message: "پیام‌های زیاد. لطفاً بعداً دوباره تلاش کنید." } },
       { status: 429 }
     );
   }
@@ -20,13 +20,13 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ ok: false, error: { code: "bad_request", message: "Invalid request." } }, { status: 400 });
+    return NextResponse.json({ ok: false, error: { code: "bad_request", message: "درخواست نامعتبر است." } }, { status: 400 });
   }
 
   const parsed = contactSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, error: { code: "validation_failed", message: "Please complete every field." } },
+      { ok: false, error: { code: "validation_failed", message: "همه بخش‌ها را تکمیل کنید." } },
       { status: 422 }
     );
   }
