@@ -1,7 +1,7 @@
 // FREVO — Webinar & Certificate Management Platform
 // Domain model per Master Specification docs 06–10.
-// SQLite is used as the local/runtime store; status fields are strings so the
-// same domain model can move to Postgres enums without code changes.
+// SQLite is the runtime store; status fields are strings so the model can move
+// to Postgres enums later without changing application code.
 
 generator client {
   provider = "prisma-client-js"
@@ -13,14 +13,14 @@ datasource db {
 }
 
 model AdminUser {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String    @id @default(cuid())
+  email        String    @unique
   name         String
   passwordHash String
-  role         String   @default("admin") // admin | super_admin
-  active       Boolean  @default(true)
+  role         String    @default("admin") // admin | super_admin
+  active       Boolean   @default(true)
   lastLoginAt  DateTime?
-  createdAt    DateTime @default(now())
+  createdAt    DateTime  @default(now())
 }
 
 model AppSetting {
@@ -30,74 +30,73 @@ model AppSetting {
 }
 
 model Webinar {
-  id                    String    @id @default(cuid())
-  slug                  String    @unique
-  title                 String
-  description           String    @default("")
-  speakerName           String    @default("")
-  speakerTitle          String    @default("")
-  startsAt              DateTime
-  durationMinutes       Int       @default(60)
-  timezone              String    @default("UTC")
-  meetingUrl            String    @default("")
-  registrationDeadline  DateTime?
-  status                String    @default("draft") // draft | published | completed | archived
-  coverImage            String?
-  templateId            String?
-  dayOfSendHour         Int       @default(9) // local hour for day-of reminder
-  startNoticeMinutes    Int       @default(10)
-  minAttendanceMinutes  Int       @default(30)
-  deletedAt             DateTime?
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
+  id                   String    @id @default(cuid())
+  slug                 String    @unique
+  title                String
+  description          String    @default("")
+  speakerName          String    @default("")
+  speakerTitle         String    @default("")
+  startsAt             DateTime
+  durationMinutes      Int       @default(60)
+  timezone             String    @default("UTC")
+  meetingUrl           String    @default("")
+  registrationDeadline DateTime?
+  status               String    @default("draft") // draft | published | completed | archived
+  templateId           String?
+  dayOfSendHour        Int       @default(9)
+  startNoticeMinutes   Int       @default(10)
+  minAttendanceMinutes Int       @default(30)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
+  template      CertificateTemplate?  @relation(fields: [templateId], references: [id], onDelete: SetNull)
   registrations Registration[]
   certificates  Certificate[]
   schedules     NotificationSchedule[]
   batches       EmailBatch[]
   jobs          EmailJob[]
-  templates     CertificateTemplate[]
 }
 
 model Registration {
-  id              String   @id @default(cuid())
-  publicId        String   @unique // FRV-R-XXXXXXXX
-  webinarId       String
-  firstName       String
-  lastName        String
-  email           String
-  emailNormalized String
-  consentAt       DateTime
-  ipHash          String?
-  createdAt       DateTime @default(now())
+  id                String   @id @default(cuid())
+  code              String   @unique // FRV-R-XXXXXXXX
+  webinarId         String
+  firstName         String
+  lastName          String
+  email             String
+  emailNormalized   String
+  consentAt         DateTime
+  ipHash            String?
+  status            String   @default("confirmed") // confirmed | waitlisted | cancelled
+  approvalStatus    String   @default("pending") // pending | approved | rejected
+  attendanceStatus  String   @default("unknown") // unknown | attended | absent
+  minutesAttended   Int?
+  attendanceUpdatedBy String?
+  attendanceUpdatedAt DateTime?
+  createdAt         DateTime @default(now())
 
-  webinar      Webinar       @relation(fields: [webinarId], references: [id], onDelete: Cascade)
-  attendance   Attendance?
-  certificates Certificate[]
+  webinar      Webinar      @relation(fields: [webinarId], references: [id], onDelete: Cascade)
+  certificate  Certificate?
   jobs         EmailJob[]
 
   @@unique([webinarId, emailNormalized])
   @@index([webinarId, createdAt])
 }
 
-model Attendance {
-  id               String   @id @default(cuid())
-  registrationId   String   @unique
-  status           String   @default("unknown") // unknown | attended | absent
-  approval         String   @default("pending") // pending | approved | rejected
-  minutesAttended  Int?
-  updatedBy        String?
-  updatedAt        DateTime @updatedAt
-
-  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
-}
-
 model CertificateTemplate {
-  id        String   @id @default(cuid())
-  name      String
-  status    String   @default("draft") // draft | ready
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id         String   @id @default(cuid())
+  name       String
+  status     String   @default("draft") // draft | ready
+  isDefault  Boolean  @default(false)
+  filePath   String   @default("")
+  fileType   String   @default("png") // png | jpeg | pdf
+  fileBytes  Bytes
+  width      Int      @default(1280)
+  height     Int      @default(731)
+  dpi        Int      @default(96)
+  fieldsJson String   @default("[]")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   versions TemplateVersion[]
   webinars Webinar[]
@@ -108,89 +107,93 @@ model TemplateVersion {
   id         String   @id @default(cuid())
   templateId String
   version    Int
-  filePath   String
-  fileType   String // png | jpeg | pdf
-  fileBytes  Bytes
-  width      Int
-  height     Int
-  dpi        Int      @default(96)
   fieldsJson String   @default("[]")
-  sha256     String
+  note       String   @default("")
   createdAt  DateTime @default(now())
 
-  template     CertificateTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  certificates Certificate[]
+  template CertificateTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  certs    Certificate[]
 
   @@unique([templateId, version])
 }
 
 model Certificate {
-  id                String    @id @default(cuid())
-  code              String    @unique // FRV-C-YYYY-XXXXXXXX
-  registrationId    String
-  webinarId         String
-  templateVersionId String
-  status            String    @default("generated") // generated | sent | stale | revoked
-  nameSnapshot      String
-  issueDate         DateTime
-  filePath          String
-  fileBytes         Bytes?
-  sha256            String
-  supersedesId      String?
-  emailedAt         DateTime?
-  createdAt         DateTime  @default(now())
+  id                 String    @id @default(cuid())
+  certificateId      String    @unique // FRV-C-YYYY-XXXXXXXX
+  registrationId     String    @unique
+  webinarId          String
+  templateId         String
+  templateVersionId  String
+  templateVersion    Int       @default(1)
+  participantName    String
+  webinarTitle       String
+  issueDate          DateTime
+  filePath           String
+  fileBytes          Bytes?
+  sha256             String
+  verifyUrl          String
+  supportEmail       String    @default("")
+  status             String    @default("active") // active | revoked | superseded
+  emailedAt          DateTime?
+  revokedAt          DateTime?
+  revokeReason       String?
+  createdAt          DateTime  @default(now())
 
   registration    Registration     @relation(fields: [registrationId], references: [id], onDelete: Cascade)
   webinar         Webinar          @relation(fields: [webinarId], references: [id], onDelete: Cascade)
-  templateVersion TemplateVersion  @relation(fields: [templateVersionId], references: [id])
+  template        CertificateTemplate @relation(fields: [templateId], references: [id])
+  templateVersionRec TemplateVersion @relation(fields: [templateVersionId], references: [id])
   jobs            EmailJob[]
 
   @@index([webinarId, status])
 }
 
 model EmailBatch {
-  id             String    @id @default(cuid())
-  webinarId      String
-  kind           String    @default("certificate")
-  subject        String
-  status         String    @default("draft") // draft | confirmed | processing | completed | partial | failed
-  totalRecipients Int      @default(0)
-  createdAt      DateTime  @default(now())
-  confirmedAt    DateTime?
+  id           String    @id @default(cuid())
+  webinarId    String
+  kind         String    @default("confirmation")
+  status       String    @default("queued") // scheduled | queued | sending | completed | completed_with_errors
+  scheduledFor DateTime?
+  totalCount   Int       @default(0)
+  sentCount    Int       @default(0)
+  failedCount  Int       @default(0)
+  createdById  String?
+  resendOfId   String?
+  reason       String?
+  scheduleId   String?
+  createdAt    DateTime  @default(now())
 
   webinar Webinar    @relation(fields: [webinarId], references: [id], onDelete: Cascade)
   jobs    EmailJob[]
 }
 
 model EmailJob {
-  id               String    @id @default(cuid())
-  batchId          String?
-  registrationId   String?
-  certificateId    String?
-  webinarId        String
-  kind             String // confirmation | reminder_24h | reminder_day_of | start_notice | certificate
-  toEmail          String
-  toName           String
-  subject          String
-  bodyHtml         String    @default("")
-  status           String    @default("queued") // queued | sending | sent | delivered | bounced | complained | failed | cancelled
-  attempts         Int       @default(0)
-  nextAttemptAt    DateTime  @default(now())
-  idempotencyKey   String    @unique
+  id                String    @id @default(cuid())
+  batchId           String?
+  webinarId         String
+  registrationId    String?
+  kind              String // confirmation | reminder_24h | day_of | start_notice | certificate | thank_you | custom
+  toEmail           String
+  toName            String    @default("")
+  fromEmail         String    @default("")
+  subject           String    @default("")
+  status            String    @default("queued") // queued | sending | sent | delivered | bounced | complained | failed | cancelled
+  provider          String    @default("console") // console | resend
   providerMessageId String?
-  provider         String    @default("console") // console | resend
-  lastErrorCode    String?
-  lastErrorMessage String?
-  resendOf         String?
-  sentAt           DateTime?
-  deliveredAt      DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  attempts          Int       @default(0)
+  maxAttempts       Int       @default(3)
+  nextAttemptAt     DateTime?
+  lastAttemptAt     DateTime?
+  errorMessage      String?
+  dedupeKey         String?   @unique
+  sentAt            DateTime?
+  createdAt         DateTime  @default(now())
 
   batch        EmailBatch?   @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  webinar      Webinar       @relation(fields: [webinarId], references: [id], onDelete: Cascade)
   registration Registration? @relation(fields: [registrationId], references: [id], onDelete: SetNull)
   certificate  Certificate?  @relation(fields: [certificateId], references: [id], onDelete: SetNull)
-  webinar      Webinar       @relation(fields: [webinarId], references: [id], onDelete: Cascade)
+  certificateId String?
   events       EmailEvent[]
 
   @@index([status, nextAttemptAt])
@@ -198,35 +201,35 @@ model EmailJob {
 }
 
 model EmailEvent {
-  id              String   @id @default(cuid())
-  jobId           String?
-  providerEventId String   @unique
-  type            String
-  payload         String   @default("{}")
-  occurredAt      DateTime @default(now())
+  id         String   @id @default(cuid())
+  jobId      String?
+  type       String
+  payload    String   @default("{}")
+  occurredAt DateTime @default(now())
 
-  job EmailJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  job EmailJob? @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
 }
 
 model NotificationSchedule {
-  id         String    @id @default(cuid())
-  webinarId  String
-  kind       String // reminder_24h | reminder_day_of | start_notice
-  sendAt     DateTime
-  status     String    @default("pending") // pending | enqueued | skipped | cancelled
-  enqueuedAt DateTime?
-  skipReason String?
+  id           String    @id @default(cuid())
+  webinarId    String
+  kind         String // confirmation | reminder_24h | day_of | start_notice
+  scheduledFor DateTime
+  status       String    @default("pending") // pending | sent | skipped | cancelled
+  sentAt       DateTime?
+  createdAt    DateTime  @default(now())
 
   webinar Webinar @relation(fields: [webinarId], references: [id], onDelete: Cascade)
 
-  @@unique([webinarId, kind])
-  @@index([status, sendAt])
+  @@index([status, scheduledFor])
 }
 
-model EmailSuppression {
-  emailNormalized String   @id
-  reason          String
-  createdAt       DateTime @default(now())
+model Suppression {
+  email     String   @id
+  reason    String
+  createdAt DateTime @default(now())
 }
 
 model ContactMessage {
