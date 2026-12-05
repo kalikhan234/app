@@ -66,7 +66,7 @@ export async function audienceFor(webinarId: string, kind: EmailKind) {
       include: { certificate: true },
     });
   }
-  return db.registration.findMany({ where: base });
+  return db.registration.findMany({ where: base, include: { certificate: true } });
 }
 
 type EnqueueParams = {
@@ -256,7 +256,7 @@ export async function processQueue(limit = MAX_BATCH_SIZE): Promise<{
   }
 
   // Roll up batch counters.
-  const batchIds = [...new Set(jobs.map((j) => j.batchId))];
+  const batchIds = [...new Set(jobs.map((j) => j.batchId))].filter((id): id is string => Boolean(id));
   for (const batchId of batchIds) {
     const [total, ok, bad] = await Promise.all([
       db.emailJob.count({ where: { batchId } }),

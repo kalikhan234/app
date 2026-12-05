@@ -46,10 +46,14 @@ export async function issueCertificate(registrationId: string): Promise<{
   }
   if (!template) throw new Error("No certificate template configured");
 
-  const version = await db.certificateTemplateVersion.findFirst({
-    where: { templateId: template.id },
-    orderBy: { version: "desc" },
-  });
+  const version =
+    (await db.templateVersion.findFirst({
+      where: { templateId: template.id },
+      orderBy: { version: "desc" },
+    })) ??
+    (await db.templateVersion.create({
+      data: { templateId: template.id, version: 1, fieldsJson: template.fieldsJson, note: "Initial layout" },
+    }));
 
   const settings = await db.appSetting.findMany();
   const supportEmail = settings.find((s) => s.key === "support_email")?.value ?? "hello@frevo.org";
@@ -65,7 +69,7 @@ export async function issueCertificate(registrationId: string): Promise<{
     templateWidth: template.width,
     templateHeight: template.height,
     dpi: template.dpi,
-    fieldsJson: version?.fieldsJson ?? "",
+    fieldsJson: version.fieldsJson,
     values: {
       participant_name: `${reg.firstName} ${reg.lastName}`.trim(),
       webinar_title: webinar.title,
@@ -89,7 +93,8 @@ export async function issueCertificate(registrationId: string): Promise<{
       registrationId: reg.id,
       webinarId: webinar.id,
       templateId: template.id,
-      templateVersion: version?.version ?? 1,
+      templateVersionId: version.id,
+      templateVersion: version.version,
       participantName: `${reg.firstName} ${reg.lastName}`.trim(),
       webinarTitle: webinar.title,
       issueDate,

@@ -41,7 +41,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const latestJson = template.versions[0]?.fieldsJson ?? template.fieldsJson;
     if (fieldsJson !== latestJson) {
       version += 1;
-      await db.certificateTemplateVersion.create({
+      await db.templateVersion.create({
         data: { templateId: template.id, version, fieldsJson, note: (body.note ?? "Field layout updated").slice(0, 200) },
       });
       data.fieldsJson = fieldsJson;
