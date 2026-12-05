@@ -200,6 +200,6 @@ export default async function VerifyPage({
   );
 }
 
-export function normaliseQuery(value: string): string {
+function normaliseQuery(value: string): string {
   return normalizeEmail(value);
 }

@@ -140,7 +140,7 @@ export default async function AdminDashboard() {
                   <span className="font-medium">{entry.actorEmail}</span> {entry.action.replace(/[._]/g, " ")}
                 </p>
                 <p className="text-[11px] text-ink-faint">
-                  {entry.entity}
+                  {entry.entityType}
                   {entry.entityId ? ` · ${entry.entityId.slice(0, 12)}` : ""} · {timeAgo(entry.createdAt)}
                 </p>
               </div>

@@ -239,16 +239,19 @@ export function StatusPill({ status }: { status: string }) {
 export function EmptyState({
   title,
   description,
+  body,
   action,
 }: {
   title: string;
   description?: string;
+  body?: string;
   action?: ReactNode;
 }) {
+  const supporting = description ?? body;
   return (
     <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-line-strong bg-tint/40 px-6 py-14 text-center">
       <p className="text-sm font-semibold text-ink">{title}</p>
-      {description ? <p className="mt-1 max-w-sm text-[13px] text-ink-muted">{description}</p> : null}
+      {supporting ? <p className="mt-1 max-w-sm text-[13px] text-ink-muted">{supporting}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );

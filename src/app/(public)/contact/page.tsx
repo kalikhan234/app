@@ -1,4 +1,4 @@
-import { Card, Field, inputClass } from "@/components/ui/kit";
+import { Card } from "@/components/ui/kit";
 import { ContactForm } from "@/components/site/contact-form";
 
 export const metadata = { title: "Contact" };
@@ -43,5 +43,3 @@ export default function ContactPage() {
     </div>
   );
 }
-
-export { Field, inputClass };
