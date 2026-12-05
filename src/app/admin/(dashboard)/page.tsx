@@ -127,7 +127,7 @@ export default async function AdminDashboard() {
           />
           <div className="px-4 pb-2">
             {upcoming.length === 0 ? (
-              <EmptyState title="وبیناری در پیش نیست" hint="یک وبینار جدید بسازید تا ثبت‌نام آغاز شود." />
+              <EmptyState title="وبیناری در پیش نیست" body="یک وبینار جدید بسازید تا ثبت‌نام آغاز شود." />
             ) : (
               upcoming.map((webinar) => (
                 <Link
@@ -159,7 +159,7 @@ export default async function AdminDashboard() {
           />
           <div className="px-4 pb-2">
             {recentRegistrations.length === 0 ? (
-              <EmptyState title="هنوز ثبت‌نامی نیست" hint="پس از انتشار وبینار، ثبت‌نام‌ها اینجا نمایش داده می‌شود." />
+              <EmptyState title="هنوز ثبت‌نامی نیست" body="پس از انتشار وبینار، ثبت‌نام‌ها اینجا نمایش داده می‌شود." />
             ) : (
               recentRegistrations.map((registration) => (
                 <div

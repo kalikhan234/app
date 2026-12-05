@@ -20,7 +20,7 @@ export default async function WebinarDetailPage({ params }: { params: Promise<{ 
 
   const state = await getWebinarPublicState(webinar.id);
   const open = isRegistrationOpen(webinar);
-  const seatsLeft = webinar.seats ? Math.max(webinar.seats - state.registered, 0) : null;
+  const seatsLeft = null;
 
   return (
     <div className="mx-auto max-w-4xl px-5 py-10">
@@ -39,7 +39,7 @@ export default async function WebinarDetailPage({ params }: { params: Promise<{ 
       </div>
 
       <h1 className="mt-3 text-[26px] font-bold leading-[1.5] text-ink">{webinar.title}</h1>
-      <p className="mt-3 text-[14px] leading-[1.95] text-ink-soft">{webinar.summary}</p>
+      <p className="mt-3 text-[14px] leading-[1.95] text-ink-soft">{webinar.description}</p>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-5">

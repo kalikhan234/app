@@ -82,7 +82,7 @@ export default async function WebinarsPage({
                     </Link>
                   </h2>
 
-                  <p className="mt-2 max-w-2xl text-[12.5px] leading-[1.9] text-ink-muted">{webinar.summary}</p>
+                  <p className="mt-2 max-w-2xl text-[12.5px] leading-[1.9] text-ink-muted">{webinar.description}</p>
 
                   <p className="mt-3 text-[12px] text-ink-faint">
                     ارائه‌دهنده: {webinar.speakerName}

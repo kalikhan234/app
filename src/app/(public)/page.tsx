@@ -79,7 +79,7 @@ export default async function HomePage() {
                   <span className="fa-num">{faTime(webinar.startsAt, webinar.timezone)}</span>
                 </div>
                 <h3 className="mt-2.5 text-[15px] font-semibold leading-relaxed text-ink">{webinar.title}</h3>
-                <p className="mt-2 line-clamp-3 flex-1 text-[12.5px] leading-[1.9] text-ink-muted">{webinar.summary}</p>
+                <p className="mt-2 line-clamp-3 flex-1 text-[12.5px] leading-[1.9] text-ink-muted">{webinar.description}</p>
                 <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
                   <span className="text-[11.5px] text-ink-faint">{webinar.speakerName}</span>
                   <ButtonLink href={`/webinars/${webinar.slug}`} size="sm" variant="secondary">
