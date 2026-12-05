@@ -1,88 +1,57 @@
-export const metadata = { title: "Privacy notice" };
+export const metadata = { title: "حریم خصوصی" };
 
-const sections = [
+const SECTIONS = [
   {
-    heading: "Who we are",
+    title: "چه اطلاعاتی جمع می‌کنیم",
     body: [
-      "FREVO runs free webinars for independent professionals and issues certificates of completion to participants. This notice explains what personal data we collect, why we collect it, and the choices you have.",
+      "برای ثبت‌نام در وبینارها تنها نام، تخلص و ایمیل شما را ذخیره می‌کنیم. ساختن حساب کاربری لازم نیست.",
+      "هنگام ثبت‌نام، نشانی اینترنتی شما به‌صورت رمزشده (هش) برای جلوگیری از ثبت‌نام خودکار نگهداری می‌شود و به نشانی اصلی قابل بازگشت نیست.",
     ],
   },
   {
-    heading: "What we collect",
+    title: "چرا این اطلاعات را جمع می‌کنیم",
     body: [
-      "Registration details: your first name, last name and email address. We store a normalised version of your email address so that duplicate registrations can be detected.",
-      "Session data: which webinar you registered for, whether you attended, how many minutes you attended, and who last updated that record.",
-      "Certificate data: the certificate ID, issue date, the name printed on the certificate and a SHA-256 fingerprint of the PDF so the document can be verified.",
-      "Technical data: a hashed form of your IP address (never the raw address) for rate limiting and abuse prevention, plus a timestamped record of your consent.",
+      "برای فرستادن لینک ورود به وبینار، یادآوری جلسه و صدور گواهی‌نامه به نام شما.",
+      "برای پاسخ به پیام‌هایی که از طریق فرم تماس می‌فرستید.",
     ],
   },
   {
-    heading: "Why we use it",
+    title: "چه کسی به اطلاعات دسترسی دارد",
     body: [
-      "To confirm your place, send the session emails you expect (confirmation, reminder, day-of note, start notice), to record attendance, to issue and verify your certificate, and to answer support requests.",
-      "Our lawful bases are performance of a contract (delivering the webinar you registered for), legitimate interests (keeping the service secure and preventing abuse), and consent where you ask to receive further communications.",
+      "تنها مدیران فریوو که مسئول برگزاری وبینارها و صدور گواهی‌نامه هستند.",
+      "اطلاعات شما فروخته یا با دیگران شریک نمی‌شود.",
     ],
   },
   {
-    heading: "Emails we send",
+    title: "گواهی‌نامه‌ها و اطلاعات عمومی",
     body: [
-      "Transactional emails are tied to a webinar you registered for: a confirmation, a reminder 24 hours before, a morning-of note, a start notice shortly before the session, and your certificate when it is issued. You cannot opt out of these while you remain registered, because they carry the joining link and your certificate.",
+      "صفحه تأیید گواهی‌نامه به‌صورت عمومی نام دارنده، عنوان وبینار و تاریخ صدور را نشان می‌دهد. ایمیل شما هرگز در این صفحه نمایش داده نمی‌شود.",
     ],
   },
   {
-    heading: "Sharing",
+    title: "نگهداری و حذف",
     body: [
-      "We use an email delivery provider to send transactional email. That provider receives the recipient address, the message content and delivery events (sent, delivered, bounced, complained). We do not sell personal data and we do not share it for advertising.",
-    ],
-  },
-  {
-    heading: "Retention",
-    body: [
-      "Registration and attendance records are kept for as long as the certificate needs to remain verifiable. Certificate records are retained for the life of the certificate so that public verification keeps working. Audit logs are kept for up to 24 months. Contact messages are deleted once handled, and at most after 12 months.",
-    ],
-  },
-  {
-    heading: "Your rights",
-    body: [
-      "You can ask for a copy of your data, correction of your details, deletion of your registration, or withdrawal of consent. Deleting a registration also removes the related certificate, which will no longer verify. Contact hello@frevo.org and we will respond within 30 days.",
-    ],
-  },
-  {
-    heading: "Cookies",
-    body: [
-      "The public site sets no advertising or analytics cookies. A single, strictly necessary session cookie is used when an administrator signs in to the management area. It is HTTP-only and expires after eight hours.",
-    ],
-  },
-  {
-    heading: "Security",
-    body: [
-      "Certificates are stored privately and are never publicly listed. Download links are signed and time-limited. Administrative access requires a password-protected account and every sensitive action is written to an audit log. IP addresses used for rate limiting are hashed with a server-side secret.",
-    ],
-  },
-  {
-    heading: "Contact",
-    body: [
-      "Questions about this notice: hello@frevo.org. We may update this notice as the service changes, and the version date below always reflects the current text.",
+      "اطلاعات ثبت‌نام تا زمانی که برای صدور و تأیید گواهی‌نامه لازم است نگهداری می‌شود.",
+      "برای حذف اطلاعات خود یا اصلاح نام، از فرم تماس با ما پیام بفرستید.",
     ],
   },
 ];
 
 export default function PrivacyPage() {
   return (
-    <div className="mx-auto max-w-3xl px-6 py-14">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Legal</p>
-      <h1 className="mt-3 text-3xl font-semibold tracking-[-0.02em] text-ink">Privacy notice</h1>
-      <p className="mt-3 text-sm text-ink-muted">Last updated 26 November 2026</p>
+    <div className="mx-auto max-w-2xl px-5 py-12">
+      <h1 className="text-[26px] font-bold text-ink">حریم خصوصی</h1>
+      <p className="mt-2 text-[13px] leading-[1.9] text-ink-muted">
+        این صفحه توضیح می‌دهد فریوو چه اطلاعاتی نگه می‌دارد و چگونه از آن استفاده می‌کند.
+      </p>
 
-      <div className="mt-10 space-y-9">
-        {sections.map((section, index) => (
-          <section key={section.heading}>
-            <h2 className="text-base font-semibold text-ink">
-              {index + 1}. {section.heading}
-            </h2>
+      <div className="mt-8 space-y-7">
+        {SECTIONS.map((section) => (
+          <section key={section.title}>
+            <h2 className="text-[15px] font-semibold text-ink">{section.title}</h2>
             <div className="mt-2 space-y-2">
-              {section.body.map((paragraph) => (
-                <p key={paragraph} className="text-sm leading-relaxed text-ink-soft">
+              {section.body.map((paragraph, index) => (
+                <p key={index} className="text-[13px] leading-[1.95] text-ink-soft">
                   {paragraph}
                 </p>
               ))}

@@ -1,44 +1,45 @@
 import { Card } from "@/components/ui/kit";
 import { ContactForm } from "@/components/site/contact-form";
 
-export const metadata = { title: "Contact" };
+export const metadata = { title: "تماس با ما" };
 
 export default function ContactPage() {
   return (
-    <div className="mx-auto max-w-5xl px-6 py-14">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Contact</p>
-      <h1 className="mt-3 text-3xl font-semibold tracking-[-0.02em] text-ink">Talk to the FREVO team</h1>
-      <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-muted">
-        Questions about a session, a certificate, or hosting a FREVO webinar for your own community? Send a note and we
-        will reply within two working days.
+    <div className="mx-auto max-w-3xl px-5 py-12">
+      <h1 className="text-[26px] font-bold text-ink">تماس با ما</h1>
+      <p className="mt-2 max-w-xl text-[13.5px] leading-[1.95] text-ink-soft">
+        پرسشی درباره وبینارها، گواهی‌نامه‌ها یا همکاری دارید؟ پیام خود را بنویسید؛ در اولین فرصت پاسخ
+        می‌دهیم.
       </p>
 
-      <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_360px]">
-        <Card className="p-6">
+      <div className="mt-6 grid gap-5 sm:grid-cols-[1fr_240px]">
+        <Card className="p-5">
           <ContactForm />
         </Card>
 
-        <div className="space-y-4">
-          <Card className="p-5">
-            <p className="text-sm font-semibold text-ink">Certificate questions</p>
-            <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
-              Include your certificate ID (starts with FRV-C-) or registration code (FRV-R-) so we can find your record
-              quickly.
-            </p>
-          </Card>
-          <Card className="p-5">
-            <p className="text-sm font-semibold text-ink">Email</p>
-            <p className="mt-1.5 text-sm text-ink-muted">hello@frevo.org</p>
-            <p className="mt-4 text-sm font-semibold text-ink">Hours</p>
-            <p className="mt-1.5 text-sm text-ink-muted">Monday to Friday, 09:00–17:00 UTC</p>
-          </Card>
-          <Card className="p-5">
-            <p className="text-sm font-semibold text-ink">Data requests</p>
-            <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
-              Ask us to export or delete your registration data at any time. See the privacy notice for details.
-            </p>
-          </Card>
-        </div>
+        <Card className="h-fit p-5">
+          <h2 className="text-[13.5px] font-semibold text-ink">راه‌های دیگر</h2>
+          <dl className="mt-3 space-y-3 text-[12.5px]">
+            <div>
+              <dt className="text-ink-muted">ایمیل</dt>
+              <dd className="mt-0.5 font-medium text-ink" dir="ltr">
+                hello@frevo.org
+              </dd>
+            </div>
+            <div>
+              <dt className="text-ink-muted">ساعت پاسخ‌دهی</dt>
+              <dd className="mt-0.5 font-medium text-ink">شنبه تا پنجشنبه، ۹ تا ۱۶</dd>
+            </div>
+            <div>
+              <dt className="text-ink-muted">تأیید گواهی‌نامه</dt>
+              <dd className="mt-0.5">
+                <a href="/verify" className="font-medium text-brand">
+                  صفحه تأیید گواهی‌نامه
+                </a>
+              </dd>
+            </div>
+          </dl>
+        </Card>
       </div>
     </div>
   );
