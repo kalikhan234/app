@@ -5,23 +5,28 @@ import { emailProvider, isLiveEmail } from "@/lib/email/send";
 
 export const dynamic = "force-dynamic";
 
+export const metadata = { title: "تنظیمات" };
+
 export default async function SettingsPage() {
   const settings = await getSettings();
+  const live = isLiveEmail();
 
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">Settings</h1>
-        <p className="mt-1 text-sm text-ink-muted">Brand, sending identity, automation thresholds and legal dates.</p>
+        <h1 className="text-[22px] font-bold text-ink">تنظیمات</h1>
+        <p className="mt-1 max-w-2xl text-[13px] leading-[1.9] text-ink-muted">
+          نام و نشان سیستم، هویت فرستنده ایمیل، زمان‌بندی یادآوری‌ها و تاریخ به‌روزرسانی صفحات حقوقی.
+        </p>
       </div>
 
       <Card>
-        <CardHeader title="Delivery status" subtitle="How notifications leave the platform right now." />
-        <div className="flex flex-wrap items-center gap-3 px-4 pb-4 text-sm">
-          <Badge tone={isLiveEmail() ? "ok" : "warn"}>{isLiveEmail() ? "Live sending" : "Console preview mode"}</Badge>
+        <CardHeader title="وضعیت ارسال ایمیل" description="اینکه اعلان‌ها در این لحظه چگونه فرستاده می‌شوند." />
+        <div className="flex flex-wrap items-center gap-3 px-4 pb-4 text-[13px]">
+          <Badge tone={live ? "success" : "warning"}>{live ? "ارسال واقعی" : "حالت آزمایشی"}</Badge>
           <p className="text-ink-soft">
-            Provider: <span className="font-medium text-ink">{emailProvider()}</span>
-            {!isLiveEmail() && " — set RESEND_API_KEY and MAIL_FROM to deliver real email."}
+            سرویس: <span className="font-medium text-ink">{live ? emailProvider() : "پیش‌نمایش"}</span>
+            {!live && " — برای ارسال واقعی، کلید سرویس ایمیل و نشانی فرستنده را در تنظیمات محیطی بگذارید."}
           </p>
         </div>
       </Card>
