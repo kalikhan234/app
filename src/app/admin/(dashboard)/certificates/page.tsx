@@ -16,7 +16,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
         registration: { select: { email: true } },
         webinar: { select: { title: true, timezone: true } },
       },
-      orderBy: { issuedAt: "desc" },
+      orderBy: { issueDate: "desc" },
       take: 1000,
     }),
     db.webinar.findMany({ orderBy: { startsAt: "desc" }, select: { id: true, title: true } }),
@@ -27,14 +27,14 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
     participantName: certificate.participantName,
     participantEmail: certificate.registration.email,
     webinarTitle: certificate.webinar.title,
-    issuedAt: formatInZone(certificate.issuedAt, certificate.webinar.timezone),
+    issuedAt: formatInZone(certificate.issueDate, certificate.webinar.timezone),
     status: certificate.status,
-    emailStatus: certificate.emailStatus,
+    emailStatus: certificate.emailedAt ? "sent" : "pending",
     downloadUrl: `/api/certificates/${certificate.certificateId}/download`,
     revokeReason: certificate.revokeReason,
   }));
 
-  const active = rows.filter((row) => row.status === "valid").length;
+  const active = rows.filter((row) => row.status === "active").length;
   const failedEmails = rows.filter((row) => row.emailStatus === "failed").length;
 
   return (

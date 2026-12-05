@@ -4,7 +4,7 @@ import { getSessionUser } from "@/lib/auth";
 import { writeAudit } from "@/lib/audit";
 import { webinarSchema } from "@/lib/validation";
 import { planSchedules } from "@/lib/queue";
-import { parseLocalDateTime } from "../route";
+import { parseLocalDateTime } from "@/lib/dates";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

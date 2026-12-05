@@ -4,18 +4,10 @@ import { getSessionUser } from "@/lib/auth";
 import { writeAudit } from "@/lib/audit";
 import { webinarSchema } from "@/lib/validation";
 import { planSchedules } from "@/lib/queue";
-import { zonedTimeToUtc, zonedParts } from "@/lib/dates";
+import { zonedTimeToUtc, parseLocalDateTime } from "@/lib/dates";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-/** Parse a datetime-local string as wall-clock time in the webinar timezone. */
-export function parseLocalDateTime(value: string, timeZone: string): Date {
-  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
-  if (!match) return new Date(value);
-  const [, y, m, d, hh, mm] = match;
-  return zonedTimeToUtc(Number(y), Number(m), Number(d), Number(hh), Number(mm), timeZone);
-}
 
 export async function POST(request: Request) {
   const user = await getSessionUser();
@@ -61,5 +53,3 @@ export async function POST(request: Request) {
 
   return NextResponse.json({ ok: true, data: { id: webinar.id, slug: webinar.slug } });
 }
-
-export { zonedParts };
