@@ -63,6 +63,9 @@ export async function issueCertificate(registrationId: string): Promise<{
   const issueDate = new Date();
   const certificateId = newCertificateId(issueDate);
 
+  // Only the participant's full name is dynamic on the certificate.
+  const participantName = `${reg.firstName} ${reg.lastName}`.trim();
+
   const rendered = await renderCertificate({
     templateBytes: new Uint8Array(template.fileBytes),
     templateType: template.fileType as "png" | "jpeg" | "pdf",
@@ -70,15 +73,9 @@ export async function issueCertificate(registrationId: string): Promise<{
     templateHeight: template.height,
     dpi: template.dpi,
     fieldsJson: version.fieldsJson,
-    values: {
-      participant_name: `${reg.firstName} ${reg.lastName}`.trim(),
-      webinar_title: webinar.title,
-      speaker_name: webinar.speakerName || siteName,
-      issue_date: issueDate.toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" }),
-      certificate_id: certificateId,
-    },
+    participantName,
     certificateId,
-    verifyUrl: `${baseUrl}/verify/${certificateId}`,
+    webinarTitle: webinar.title,
   });
 
   // Private storage: files are only served through an authorized route.
@@ -95,7 +92,7 @@ export async function issueCertificate(registrationId: string): Promise<{
       templateId: template.id,
       templateVersionId: version.id,
       templateVersion: version.version,
-      participantName: `${reg.firstName} ${reg.lastName}`.trim(),
+      participantName,
       webinarTitle: webinar.title,
       issueDate,
       filePath,
