@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { newCertificateId } from "@/lib/ids";
 import { renderCertificate } from "./render";
-import { writeFile, mkdir } from "fs/promises";
+import { writeFile, mkdir, readFile } from "fs/promises";
 import path from "path";
 import { createHash } from "crypto";
 
@@ -109,4 +109,75 @@ export async function issueCertificate(registrationId: string): Promise<{
 
 export function certificateSha(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
+}
+
+/**
+ * Returns the PDF bytes for a certificate, regenerating them from the stored
+ * template plus the registration when no file is available. Hosting storage is
+ * ephemeral, so a certificate must never depend on a file left in the
+ * container: the bytes are kept in the database row after the first render.
+ */
+export async function ensureCertificateBytes(certificateId: string): Promise<Uint8Array | null> {
+  const cert = await db.certificate.findUnique({
+    where: { certificateId },
+    include: { registration: { include: { webinar: { include: { template: true } } } } },
+  });
+  if (!cert) return null;
+
+  if (cert.fileBytes && cert.fileBytes.length > 0) {
+    return new Uint8Array(cert.fileBytes);
+  }
+
+  if (cert.filePath) {
+    try {
+      const bytes = new Uint8Array(await readFile(cert.filePath));
+      await db.certificate.update({ where: { id: cert.id }, data: { fileBytes: Buffer.from(bytes) } });
+      return bytes;
+    } catch {
+      /* file was lost with the container: regenerate below */
+    }
+  }
+
+  const template =
+    cert.registration?.webinar?.template ??
+    (await db.certificateTemplate.findFirst({ where: { isDefault: true } }));
+  if (!template) return null;
+
+  const version = cert.templateVersionId
+    ? await db.templateVersion.findUnique({ where: { id: cert.templateVersionId } })
+    : null;
+  const fieldsJson = version?.fieldsJson ?? template.fieldsJson;
+
+  const participantName =
+    `${cert.registration?.firstName ?? ""} ${cert.registration?.lastName ?? ""}`.trim() ||
+    cert.participantName;
+
+  const rendered = await renderCertificate({
+    templateBytes: new Uint8Array(template.fileBytes),
+    templateType: template.fileType as "png" | "jpeg" | "pdf",
+    templateWidth: template.width,
+    templateHeight: template.height,
+    dpi: template.dpi,
+    fieldsJson,
+    participantName,
+    certificateId,
+    webinarTitle: cert.webinarTitle,
+  });
+
+  let filePath = cert.filePath;
+  try {
+    const dir = path.join(process.cwd(), "storage", "certificates");
+    await mkdir(dir, { recursive: true });
+    filePath = path.join(dir, `${certificateId}.pdf`);
+    await writeFile(filePath, rendered.bytes);
+  } catch {
+    /* the database copy below is authoritative */
+  }
+
+  await db.certificate.update({
+    where: { id: cert.id },
+    data: { fileBytes: Buffer.from(rendered.bytes), sha256: rendered.sha256, filePath },
+  });
+
+  return rendered.bytes;
 }
