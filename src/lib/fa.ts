@@ -129,6 +129,26 @@ export const ROLE_LABEL: Record<string, string> = {
   super_admin: "مدیر ارشد",
 };
 
+export const AUDIT_ACTION: Record<string, string> = {
+  "webinar.created": "ساخت وبینار",
+  "webinar.updated": "ویرایش وبینار",
+  "webinar.deleted": "حذف وبینار",
+  "webinar.duplicated": "کاپی وبینار",
+  "registrations.bulk_updated": "تغییر گروهی ثبت‌نام‌ها",
+  "registrations.exported": "خروجی ثبت‌نام‌ها",
+  "registrations.imported": "ورود حضور از فایل",
+  "certificates.generated": "ساخت گواهی‌نامه‌ها",
+  "certificate.revoked": "لغو گواهی‌نامه",
+  "emails.queued": "صف‌بندی ایمیل‌ها",
+  "emails.retried": "تلاش دوباره ارسال ایمیل",
+  "settings.updated": "تغییر تنظیمات",
+  "template.uploaded": "بارگذاری طرح گواهی‌نامه",
+  "template.updated": "ویرایش طرح گواهی‌نامه",
+  "template.deleted": "حذف طرح گواهی‌نامه",
+  "user.created": "افزودن مدیر",
+  "user.updated": "ویرایش مدیر",
+};
+
 export function label(map: Record<string, string>, key: string): string {
   return map[key] ?? key;
 }
