@@ -5,7 +5,7 @@ export const registrationSchema = z.object({
   firstName: z.string().trim().min(1, "First name is required").max(80),
   lastName: z.string().trim().min(1, "Last name is required").max(80),
   email: z.string().trim().email("Enter a valid email address").max(254),
-  consent: z.literal(true, { message: "Consent is required to register" }),
+  consent: z.literal(true, { message: "برای ثبت‌نام باید با شرایط استفاده موافقت کنید." }),
   // Honeypot: must stay empty.
   company: z.string().max(0).optional().default(""),
 });
