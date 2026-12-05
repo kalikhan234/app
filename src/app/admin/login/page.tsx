@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Wordmark, inputClass } from "@/components/ui/kit";
+import { Button, Field, Wordmark, inputClass } from "@/components/ui/kit";
+import { ERROR_FA } from "@/lib/fa";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -11,8 +12,10 @@ export default function AdminLoginPage() {
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
+
     const form = new FormData(event.currentTarget);
     try {
       const response = await fetch("/api/auth/login", {
@@ -20,34 +23,40 @@ export default function AdminLoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: form.get("email"), password: form.get("password") }),
       });
-      const json = await response.json();
-      if (!response.ok || !json.ok) {
-        setError(json?.error?.message || "Sign-in failed.");
+      const json = await response.json().catch(() => null);
+
+      if (!response.ok || !json?.ok) {
+        if (response.status === 429) setError("تلاش‌های ورود بیش از حد بود. چند دقیقه بعد دوباره امتحان کنید.");
+        else if (response.status === 401) setError("ایمیل یا رمز عبور درست نیست.");
+        else if (response.status === 422) setError("ایمیل و رمز عبور را وارد کنید.");
+        else setError(ERROR_FA.generic);
         setBusy(false);
         return;
       }
+
       router.replace("/admin");
       router.refresh();
     } catch {
-      setError("Network error — please try again.");
+      setError(ERROR_FA.network);
       setBusy(false);
     }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-canvas px-6 py-16">
+    <div className="flex min-h-screen items-center justify-center bg-canvas px-5 py-14">
       <div className="w-full max-w-sm">
         <div className="flex justify-center">
           <Wordmark />
         </div>
-        <div className="mt-8 rounded-2xl border border-line bg-white p-7 shadow-[0_1px_2px_rgba(16,42,67,0.04),0_12px_32px_-16px_rgba(16,42,67,0.18)]">
-          <h1 className="text-lg font-semibold tracking-[-0.01em] text-ink">Management sign-in</h1>
-          <p className="mt-1 text-sm text-ink-muted">Administrators only. Sessions last eight hours.</p>
+
+        <div className="mt-7 rounded-2xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,42,67,0.04),0_12px_32px_-16px_rgba(16,42,67,0.18)]">
+          <h1 className="text-[17px] font-semibold text-ink">ورود به پنل مدیریت</h1>
+          <p className="mt-1 text-[12.5px] leading-[1.9] text-ink-muted">
+            این بخش برای مدیران فریوو است. هر ورود هشت ساعت معتبر می‌ماند.
+          </p>
+
           <form onSubmit={onSubmit} className="mt-6 space-y-4">
-            <div>
-              <label htmlFor="email" className="mb-1.5 block text-xs font-medium text-ink-soft">
-                Email address
-              </label>
+            <Field label="ایمیل" htmlFor="email">
               <input
                 id="email"
                 name="email"
@@ -56,12 +65,11 @@ export default function AdminLoginPage() {
                 autoComplete="username"
                 className={inputClass}
                 placeholder="admin@frevo.org"
+                dir="ltr"
               />
-            </div>
-            <div>
-              <label htmlFor="password" className="mb-1.5 block text-xs font-medium text-ink-soft">
-                Password
-              </label>
+            </Field>
+
+            <Field label="رمز عبور" htmlFor="password">
               <input
                 id="password"
                 name="password"
@@ -69,24 +77,24 @@ export default function AdminLoginPage() {
                 required
                 autoComplete="current-password"
                 className={inputClass}
+                dir="ltr"
               />
-            </div>
+            </Field>
+
             {error && (
-              <p role="alert" className="rounded-lg border border-danger/25 bg-danger-soft px-3 py-2 text-xs text-danger">
+              <p role="alert" className="rounded-lg border border-danger/25 bg-danger-soft px-3 py-2 text-[12.5px] leading-relaxed text-danger">
                 {error}
               </p>
             )}
-            <button
-              type="submit"
-              disabled={busy}
-              className="h-10 w-full rounded-lg bg-brand text-sm font-medium text-white transition hover:bg-brand-hover disabled:opacity-60"
-            >
-              {busy ? "Signing in…" : "Sign in"}
-            </button>
+
+            <Button type="submit" disabled={busy} className="w-full">
+              {busy ? "در حال ورود…" : "ورود"}
+            </Button>
           </form>
         </div>
-        <p className="mt-6 text-center text-xs text-ink-faint">
-          Certificate data is private. Every administrative action is logged.
+
+        <p className="mt-5 text-center text-[11.5px] leading-[1.9] text-ink-faint">
+          اطلاعات گواهی‌نامه‌ها محرمانه است و همه کارهای مدیریتی ثبت می‌شود.
         </p>
       </div>
     </div>
