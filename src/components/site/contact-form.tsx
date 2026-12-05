@@ -1,73 +1,123 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Field, inputClass } from "@/components/ui/kit";
+import { Button, Field, inputClass, textareaClass } from "@/components/ui/kit";
+import { Spinner } from "@/components/site/register-form";
+import { ERROR_FA } from "@/lib/fa";
 
 export function ContactForm() {
-  const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
-  const [message, setMessage] = useState("");
+  const [form, setForm] = useState({ name: "", email: "", subject: "", message: "" });
+  const [state, setState] = useState<"idle" | "busy" | "sent">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: React.FormEvent) {
     event.preventDefault();
-    setState("sending");
-    const form = new FormData(event.currentTarget);
-    const payload = {
-      name: String(form.get("name") || "").trim(),
-      email: String(form.get("email") || "").trim(),
-      message: String(form.get("message") || "").trim(),
-      company: String(form.get("company") || ""),
-    };
+    if (state === "busy") return;
+    setError(null);
+
+    const next: Record<string, string> = {};
+    if (!form.name.trim()) next.name = "نام خود را بنویسید.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim())) next.email = ERROR_FA.emailInvalid;
+    if (form.message.trim().length < 10) next.message = "متن پیام باید دست‌کم ۱۰ حرف باشد.";
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
+
+    setState("busy");
     try {
       const response = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(form),
       });
-      const json = await response.json();
-      if (!response.ok || !json.ok) {
-        setState("error");
-        setMessage(json?.error?.message || "We could not send your message. Please try again.");
+      const payload = (await response.json().catch(() => null)) as
+        | { ok: true }
+        | { ok: false; error?: { fields?: Record<string, string> } }
+        | null;
+
+      if (!response.ok || !payload || payload.ok === false) {
+        if (payload && payload.ok === false && payload.error?.fields) setErrors(payload.error.fields);
+        setError(ERROR_FA.generic);
+        setState("idle");
         return;
       }
       setState("sent");
+      setForm({ name: "", email: "", subject: "", message: "" });
     } catch {
-      setState("error");
-      setMessage("Network error — please try again.");
+      setError(ERROR_FA.network);
+      setState("idle");
     }
   }
 
   if (state === "sent") {
     return (
-      <div className="rounded-xl border border-line bg-tint p-6">
-        <p className="text-sm font-semibold text-brand">Message received</p>
-        <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-          Thanks for reaching out. We have your note and will reply to the email address you provided within two working
-          days.
+      <div className="rounded-lg border border-success/25 bg-success-soft px-4 py-5">
+        <p className="text-[13.5px] font-semibold text-success">پیام شما فرستاده شد.</p>
+        <p className="mt-1.5 text-[12.5px] leading-[1.9] text-success/90">
+          معمولاً در یک روز کاری پاسخ می‌دهیم.
         </p>
       </div>
     );
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form onSubmit={submit} noValidate className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Your name" htmlFor="name">
-          <input id="name" name="name" className={inputClass} autoComplete="name" required />
+        <Field label="نام" htmlFor="c-name" error={errors.name}>
+          <input
+            id="c-name"
+            className={inputClass}
+            value={form.name}
+            onChange={(event) => setForm({ ...form, name: event.target.value })}
+            autoComplete="name"
+          />
         </Field>
-        <Field label="Email address" htmlFor="email">
-          <input id="email" name="email" type="email" className={inputClass} autoComplete="email" required />
+        <Field label="ایمیل" htmlFor="c-email" error={errors.email}>
+          <input
+            id="c-email"
+            type="email"
+            className={inputClass}
+            value={form.email}
+            onChange={(event) => setForm({ ...form, email: event.target.value })}
+            autoComplete="email"
+            dir="ltr"
+          />
         </Field>
       </div>
-      <Field label="How can we help?" htmlFor="message" hint="Please include any certificate or registration IDs.">
-        <textarea id="message" name="message" rows={6} className={inputClass} required minLength={10} />
+
+      <Field label="موضوع" htmlFor="c-subject" hint="اختیاری">
+        <input
+          id="c-subject"
+          className={inputClass}
+          value={form.subject}
+          onChange={(event) => setForm({ ...form, subject: event.target.value })}
+        />
       </Field>
-      <div aria-hidden="true" className="hidden">
-        <label htmlFor="company">Company</label>
-        <input id="company" name="company" tabIndex={-1} autoComplete="off" />
-      </div>
-      {state === "error" && <p className="text-sm text-danger">{message}</p>}
-      <Button type="submit" disabled={state === "sending"}>
-        {state === "sending" ? "Sending…" : "Send message"}
+
+      <Field label="پیام" htmlFor="c-message" error={errors.message}>
+        <textarea
+          id="c-message"
+          rows={5}
+          className={textareaClass}
+          value={form.message}
+          onChange={(event) => setForm({ ...form, message: event.target.value })}
+        />
+      </Field>
+
+      {error && (
+        <div className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2.5 text-[12.5px] text-warning">
+          {error}
+        </div>
+      )}
+
+      <Button type="submit" disabled={state === "busy"}>
+        {state === "busy" ? (
+          <>
+            <Spinner /> در حال ارسال…
+          </>
+        ) : (
+          "فرستادن پیام"
+        )}
       </Button>
     </form>
   );
