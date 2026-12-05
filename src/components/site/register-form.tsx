@@ -1,143 +1,230 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button, Field, inputClass } from "@/components/ui/kit";
+import { ERROR_FA } from "@/lib/fa";
 
-type Props = { webinarId: string; slug: string; disabled?: boolean; disabledReason?: string };
+type Props = {
+  webinarId: string;
+  slug: string;
+  seatsLeft: number | null;
+};
 
-export function RegisterForm({ webinarId, slug, disabled, disabledReason }: Props) {
-  const [state, setState] = useState<"idle" | "submitting" | "done" | "error">("idle");
-  const [error, setError] = useState<string>("");
-  const [result, setResult] = useState<{ code: string; duplicate: boolean } | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+type Draft = { firstName: string; lastName: string; email: string };
 
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (disabled) return;
-    setState("submitting");
-    setError("");
-    setFieldErrors({});
+/**
+ * Registration form — three fields only, no account needed.
+ * Built for slow connections: the draft is kept in localStorage, a failed
+ * request shows a retry button instead of losing the input.
+ */
+export function RegisterForm({ webinarId, slug, seatsLeft }: Props) {
+  const router = useRouter();
+  const storageKey = `frevo:draft:${slug}`;
+  const [form, setForm] = useState<Draft>({ firstName: "", lastName: "", email: "" });
+  const [consent, setConsent] = useState(false);
+  const [company, setCompany] = useState(""); // honeypot
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const restored = useRef(false);
 
-    const form = new FormData(event.currentTarget);
-    const payload = {
-      webinarId,
-      firstName: String(form.get("firstName") || "").trim(),
-      lastName: String(form.get("lastName") || "").trim(),
-      email: String(form.get("email") || "").trim(),
-      consent: form.get("consent") === "on",
-      company: String(form.get("company") || ""),
-    };
-
-    const localErrors: Record<string, string> = {};
-    if (!payload.firstName) localErrors.firstName = "First name is required";
-    if (!payload.lastName) localErrors.lastName = "Last name is required";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(payload.email)) localErrors.email = "Enter a valid email address";
-    if (!payload.consent) localErrors.consent = "Please accept the privacy notice to register";
-    if (Object.keys(localErrors).length) {
-      setFieldErrors(localErrors);
-      setState("idle");
-      return;
+  // Restore an unfinished draft once, so a dropped connection does not lose work.
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      if (!raw) return;
+      const draft = JSON.parse(raw) as Partial<Draft>;
+      setForm((prev) => ({
+        firstName: draft.firstName ?? prev.firstName,
+        lastName: draft.lastName ?? prev.lastName,
+        email: draft.email ?? prev.email,
+      }));
+    } catch {
+      /* ignore a corrupt draft */
     }
+  }, [storageKey]);
 
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(form));
+      } catch {
+        /* storage may be disabled */
+      }
+    }, 400);
+    return () => window.clearTimeout(id);
+  }, [form, storageKey]);
+
+  function update(key: keyof Draft, value: string) {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    setErrors((prev) => ({ ...prev, [key]: "" }));
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setMessage(null);
+
+    const next: Record<string, string> = {};
+    if (!form.firstName.trim()) next.firstName = ERROR_FA.firstName;
+    if (!form.lastName.trim()) next.lastName = ERROR_FA.lastName;
+    if (!form.email.trim()) next.email = ERROR_FA.email;
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim())) next.email = ERROR_FA.emailInvalid;
+    if (!consent) next.consent = ERROR_FA.consent;
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
+
+    setBusy(true);
     try {
       const response = await fetch("/api/registrations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          webinarId,
+          firstName: form.firstName.trim(),
+          lastName: form.lastName.trim(),
+          email: form.email.trim(),
+          consent: true,
+          company,
+        }),
       });
-      const json = await response.json();
-      if (!response.ok || !json.ok) {
-        setState("error");
-        setError(json?.error?.message || "We could not complete your registration. Please try again.");
-        if (json?.error?.fields) setFieldErrors(json.error.fields);
+
+      const payload = (await response.json().catch(() => null)) as
+        | { ok: true; data: { code: string; duplicate: boolean } }
+        | { ok: false; error: { code: string; message: string; fields?: Record<string, string> } }
+        | null;
+
+      if (!response.ok || !payload || payload.ok === false) {
+        const fieldErrors = payload && payload.ok === false ? payload.error.fields : undefined;
+        if (fieldErrors) setErrors(fieldErrors);
+        const code = payload && payload.ok === false ? payload.error.code : "unknown";
+        setMessage(
+          code === "rate_limited"
+            ? "تعداد درخواست‌ها زیاد بود. لطفاً چند دقیقه بعد دوباره تلاش کنید."
+            : code === "already_registered"
+              ? "با این ایمیل قبلاً در این وبینار ثبت‌نام شده‌اید."
+              : code === "capacity_full"
+                ? "ظرفیت این وبینار پر شده است و نام شما در فهرست انتظار قرار گرفت."
+                : (payload && payload.ok === false && payload.error.message) || ERROR_FA.generic
+        );
         return;
       }
-      setResult({ code: json.data.code, duplicate: Boolean(json.data.duplicate) });
-      setState("done");
+
+      try {
+        window.localStorage.removeItem(storageKey);
+      } catch {
+        /* ignore */
+      }
+      router.push(`/webinars/${slug}/registered?code=${encodeURIComponent(payload.data.code)}`);
     } catch {
-      setState("error");
-      setError("Network error — please check your connection and try again.");
+      setMessage(ERROR_FA.network);
+    } finally {
+      setBusy(false);
     }
   }
 
-  if (state === "done" && result) {
-    return (
-      <div className="space-y-4">
-        <div className="rounded-xl border border-line bg-tint p-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">You&apos;re registered</p>
-          <p className="mt-2 text-sm text-ink-soft">
-            {result.duplicate
-              ? "You were already registered for this session, so we re-sent your confirmation email."
-              : "A confirmation email is on its way. Keep your registration code safe — you can use it to look up your certificate."}
-          </p>
-          <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">Registration code</p>
-          <p className="mt-1 font-mono text-lg tracking-wide text-brand">{result.code}</p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Link
-            href={`/verify?code=${encodeURIComponent(result.code)}`}
-            className="inline-flex h-10 items-center rounded-lg border border-line-strong bg-white px-4 text-sm font-medium text-brand hover:bg-tint"
-          >
-            Check certificate status
-          </Link>
-          <Link href={`/webinars/${slug}`} className="inline-flex h-10 items-center px-2 text-sm text-ink-muted hover:text-brand">
-            Back to session
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4">
-      {disabled && (
-        <div className="rounded-lg border border-line bg-muted-surface px-4 py-3 text-sm text-ink-soft">
-          {disabledReason || "Registration is closed for this session."}
-        </div>
-      )}
-
+    <form onSubmit={submit} noValidate className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="First name" htmlFor="firstName" error={fieldErrors.firstName}>
-          <input id="firstName" name="firstName" className={inputClass} autoComplete="given-name" disabled={disabled} />
+        <Field label="نام" htmlFor="firstName" error={errors.firstName}>
+          <input
+            id="firstName"
+            name="firstName"
+            className={inputClass}
+            value={form.firstName}
+            onChange={(event) => update("firstName", event.target.value)}
+            autoComplete="given-name"
+            placeholder="سودیس"
+            dir="rtl"
+          />
         </Field>
-        <Field label="Last name" htmlFor="lastName" error={fieldErrors.lastName}>
-          <input id="lastName" name="lastName" className={inputClass} autoComplete="family-name" disabled={disabled} />
+        <Field label="تخلص" htmlFor="lastName" error={errors.lastName}>
+          <input
+            id="lastName"
+            name="lastName"
+            className={inputClass}
+            value={form.lastName}
+            onChange={(event) => update("lastName", event.target.value)}
+            autoComplete="family-name"
+            placeholder="وحیدی"
+            dir="rtl"
+          />
         </Field>
       </div>
 
-      <Field label="Email address" htmlFor="email" error={fieldErrors.email} hint="Your confirmation and certificate go to this address.">
-        <input id="email" name="email" type="email" className={inputClass} autoComplete="email" disabled={disabled} />
+      <Field
+        label="ایمیل"
+        htmlFor="email"
+        hint="لینک ورود به وبینار و گواهی‌نامه به همین ایمیل فرستاده می‌شود."
+        error={errors.email}
+      >
+        <input
+          id="email"
+          name="email"
+          type="email"
+          inputMode="email"
+          className={inputClass}
+          value={form.email}
+          onChange={(event) => update("email", event.target.value)}
+          autoComplete="email"
+          placeholder="name@example.com"
+          dir="ltr"
+        />
       </Field>
 
-      {/* Honeypot — hidden from people, catches naive bots. */}
-      <div aria-hidden="true" className="hidden">
-        <label htmlFor="company">Company</label>
-        <input id="company" name="company" tabIndex={-1} autoComplete="off" />
+      {/* Honeypot: hidden from people, filled by bots. */}
+      <div className="absolute h-0 w-0 overflow-hidden opacity-0" aria-hidden>
+        <label htmlFor="company">شرکت</label>
+        <input id="company" name="company" tabIndex={-1} value={company} onChange={(event) => setCompany(event.target.value)} />
       </div>
 
-      <label className="flex items-start gap-3 text-sm text-ink-soft">
-        <input type="checkbox" name="consent" className="mt-1 h-4 w-4 accent-[#253819]" disabled={disabled} />
+      <label className="flex items-start gap-2.5 text-[12.5px] leading-relaxed text-ink-soft">
+        <input
+          type="checkbox"
+          checked={consent}
+          onChange={(event) => {
+            setConsent(event.target.checked);
+            setErrors((prev) => ({ ...prev, consent: "" }));
+          }}
+          className="mt-0.5 h-4 w-4 rounded border-line-strong accent-[var(--brand)]"
+        />
         <span>
-          I agree to the{" "}
-          <Link href="/privacy" className="font-medium text-brand underline decoration-line-strong underline-offset-2">
-            privacy notice
-          </Link>{" "}
-          and to receiving emails about this session.
+          با ثبت‌نام، با نگهداری نام و ایمیل خود برای ارسال اطلاعات وبینار و گواهی‌نامه موافقم.
         </span>
       </label>
-      {fieldErrors.consent && <p className="text-xs text-danger">{fieldErrors.consent}</p>}
+      {errors.consent && <p className="text-[11.5px] font-medium text-danger">{errors.consent}</p>}
 
-      {state === "error" && error && (
-        <div className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">{error}</div>
+      {message && (
+        <div className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2.5 text-[12.5px] leading-relaxed text-warning">
+          {message}
+        </div>
       )}
 
-      <Button type="submit" disabled={disabled || state === "submitting"} className="w-full">
-        {state === "submitting" ? "Registering…" : "Register for this webinar"}
+      <Button type="submit" disabled={busy} className="w-full sm:w-auto">
+        {busy ? (
+          <>
+            <Spinner /> در حال ثبت…
+          </>
+        ) : (
+          "ثبت‌نام در وبینار"
+        )}
       </Button>
-      <p className="text-center text-xs text-ink-faint">
-        Free to attend. One confirmation email, one reminder, and your certificate.
-      </p>
+
+      {seatsLeft !== null && seatsLeft <= 10 && seatsLeft > 0 && (
+        <p className="text-[12px] text-warning">تنها {seatsLeft} جای خالی مانده است.</p>
+      )}
     </form>
+  );
+}
+
+export function Spinner({ className = "" }: { className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={`inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent ${className}`}
+    />
   );
 }
