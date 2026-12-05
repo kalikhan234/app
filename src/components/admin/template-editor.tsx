@@ -239,13 +239,14 @@ export function TemplateEditor({
               </label>
             </div>
 
-            {active.staticText !== undefined && (
+            {active.maskColor !== undefined && (
               <label className="mt-3 block text-[11px] text-ink-muted">
-                متن ثابت
+                رنگ پرده پوشش نام نمونه
                 <input
-                  value={active.staticText ?? ""}
-                  onChange={(event) => patchField(active.key, { staticText: event.target.value })}
-                  className={`${inputClass} mt-1 h-8 text-[12px]`}
+                  type="color"
+                  value={active.maskColor}
+                  onChange={(event) => patchField(active.key, { maskColor: event.target.value })}
+                  className="mt-1 h-8 w-full rounded border border-line"
                 />
               </label>
             )}
@@ -258,14 +259,6 @@ export function TemplateEditor({
                   onChange={(event) => patchField(active.key, { visible: event.target.checked })}
                 />
                 نمایش
-              </label>
-              <label className="flex items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  checked={active.uppercase}
-                  onChange={(event) => patchField(active.key, { uppercase: event.target.checked })}
-                />
-                حروف بزرگ
               </label>
               <label className="flex items-center gap-1.5">
                 <input
