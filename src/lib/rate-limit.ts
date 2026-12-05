@@ -41,3 +41,22 @@ export async function cleanupRateLimits(): Promise<void> {
   const cutoff = Math.floor(Date.now() / 1000) - 60 * 60 * 24;
   await db.rateLimit.deleteMany({ where: { windowStart: { lt: cutoff } } });
 }
+
+/** Best-effort client IP from proxy headers. */
+export function clientIp(request: Request): string | null {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return request.headers.get("x-real-ip") ?? request.headers.get("cf-connecting-ip") ?? null;
+}
+
+/** Convenience wrapper used by public endpoints. */
+export async function enforceRateLimit(
+  key: string,
+  limit: number,
+  windowSeconds: number
+): Promise<{ allowed: boolean; remaining: number; retryAfterSeconds: number }> {
+  return rateLimit(key, limit, windowSeconds);
+}

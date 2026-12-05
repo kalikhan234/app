@@ -207,6 +207,16 @@ export const inputClass =
 
 export const selectClass = cn(inputClass, "appearance-none bg-[length:14px] pr-9");
 
+export const textareaClass = cn(
+  "w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink outline-none",
+  "placeholder:text-ink-faint focus:border-brand/60 focus:ring-2 focus:ring-brand/15"
+);
+
+/** Compact status badge used in admin tables. */
+export function StatusPill({ status }: { status: string }) {
+  return <Badge tone={statusTone(status)}>{status.replace(/_/g, " ")}</Badge>;
+}
+
 /* --------------------------------------------------------------- Empty --- */
 
 export function EmptyState({
