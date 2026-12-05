@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Card } from "@/components/ui/kit";
 import { RegistrationTable, type RegistrationRow } from "@/components/admin/registration-table";
 import { ImportPanel } from "@/components/admin/import-panel";
 import { db } from "@/lib/db";
@@ -7,10 +6,12 @@ import { formatInZone } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
+export const metadata = { title: "ثبت‌نام‌ها" };
+
 export default async function RegistrationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ webinarId?: string; status?: string }>;
+  searchParams: Promise<{ webinarId?: string }>;
 }) {
   const { webinarId } = await searchParams;
 
@@ -23,57 +24,63 @@ export default async function RegistrationsPage({
         certificate: { select: { certificateId: true } },
       },
       orderBy: { createdAt: "desc" },
-      take: 1000,
+      take: 500,
     }),
   ]);
 
-  const rows: RegistrationRow[] = registrations.map((reg) => ({
-    id: reg.id,
-    code: reg.code,
-    firstName: reg.firstName,
-    lastName: reg.lastName,
-    email: reg.email,
-    status: reg.status,
-    approvalStatus: reg.approvalStatus,
-    attendanceStatus: reg.attendanceStatus,
-    minutesAttended: reg.minutesAttended,
-    createdAt: formatInZone(reg.createdAt, reg.webinar.timezone),
-    webinarId: reg.webinarId,
-    webinarTitle: reg.webinar.title,
-    certificateId: reg.certificate?.certificateId ?? null,
+  const rows: RegistrationRow[] = registrations.map((registration) => ({
+    id: registration.id,
+    code: registration.code,
+    firstName: registration.firstName,
+    lastName: registration.lastName,
+    email: registration.email,
+    status: registration.status,
+    approvalStatus: registration.approvalStatus,
+    attendanceStatus: registration.attendanceStatus,
+    minutesAttended: registration.minutesAttended,
+    createdAt: formatInZone(registration.createdAt, registration.webinar.timezone),
+    webinarId: registration.webinarId,
+    webinarTitle: registration.webinar.title,
+    certificateId: registration.certificate?.certificateId ?? null,
   }));
 
   return (
     <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Registrations</h1>
-          <p className="mt-1 text-sm text-ink-muted">Approve, cancel or resend confirmations across sessions.</p>
+          <h1 className="text-[22px] font-bold text-ink">ثبت‌نام‌ها</h1>
+          <p className="mt-1 text-[13px] text-ink-muted">
+            تأیید، لغو یا ارسال دوباره ایمیل تأیید در همه جلسه‌ها.
+          </p>
         </div>
         <a
           href={`/api/admin/registrations/export${webinarId ? `?webinarId=${webinarId}` : ""}`}
-          className="inline-flex h-9 items-center rounded-lg border border-line bg-white px-4 text-sm text-ink-soft hover:border-line-strong"
+          className="inline-flex h-9 items-center rounded-lg border border-line bg-surface px-4 text-[13px] text-ink-soft hover:border-line-strong"
         >
-          Export CSV
+          گرفتن CSV
         </a>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2 text-xs">
+      <div className="mt-4 flex flex-wrap gap-2 text-[12px]">
         <Link
           href="/admin/registrations"
-          className={`rounded-lg border px-3 py-1.5 ${!webinarId ? "border-brand bg-brand/5 text-brand-deep" : "border-line bg-white text-ink-soft"}`}
+          className={`rounded-lg border px-3 py-1.5 ${
+            !webinarId ? "border-brand bg-brand-soft text-brand" : "border-line bg-surface text-ink-soft"
+          }`}
         >
-          All webinars
+          همه وبینارها
         </Link>
         {webinars.slice(0, 6).map((webinar) => (
           <Link
             key={webinar.id}
             href={`/admin/registrations?webinarId=${webinar.id}`}
             className={`rounded-lg border px-3 py-1.5 ${
-              webinarId === webinar.id ? "border-brand bg-brand/5 text-brand-deep" : "border-line bg-white text-ink-soft"
+              webinarId === webinar.id
+                ? "border-brand bg-brand-soft text-brand"
+                : "border-line bg-surface text-ink-soft"
             }`}
           >
-            {webinar.title.length > 38 ? `${webinar.title.slice(0, 38)}…` : webinar.title}
+            {webinar.title.length > 34 ? `${webinar.title.slice(0, 34)}…` : webinar.title}
           </Link>
         ))}
       </div>
