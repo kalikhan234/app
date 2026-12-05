@@ -1,37 +1,45 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Vazirmatn — Persian/Dari webfont, self-hosted so pages work on slow links. */
 @font-face {
-  font-family: "Inter";
-  src: url("/fonts/Inter-Regular.ttf") format("truetype");
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn-Regular.ttf") format("truetype");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "Inter";
-  src: url("/fonts/Inter-Medium.ttf") format("truetype");
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn-Medium.ttf") format("truetype");
   font-weight: 500;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "Inter";
-  src: url("/fonts/Inter-SemiBold.ttf") format("truetype");
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn-SemiBold.ttf") format("truetype");
   font-weight: 600;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "Inter";
-  src: url("/fonts/Inter-Bold.ttf") format("truetype");
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn-Bold.ttf") format("truetype");
   font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn-ExtraBold.ttf") format("truetype");
+  font-weight: 800;
   font-style: normal;
   font-display: swap;
 }
 
 @theme inline {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font-sans: "Vazirmatn", "Segoe UI", Tahoma, ui-sans-serif, system-ui, sans-serif;
 
   --color-page: #f7f8f5;
   --color-surface: #ffffff;
@@ -81,13 +89,18 @@ html,
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  font-family: "Vazirmatn", "Segoe UI", Tahoma, ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
 }
 
-body {
-  font-feature-settings: "cv11", "ss01";
+/* Persian script must never be letter-spaced: it breaks the joined letterforms. */
+:where(h1, h2, h3, h4, h5, h6, p, span, a, button, label, li, dt, dd, td, th, div) {
+  letter-spacing: normal !important;
+}
+
+/* Persian text has no upper case; keep Latin-only badges readable without it. */
+.uppercase {
+  text-transform: none;
 }
 
 ::selection {
@@ -100,7 +113,6 @@ body {
   outline-offset: 2px;
 }
 
-/* Numeric tabular alignment for tables and stats */
 .tabular {
   font-variant-numeric: tabular-nums;
 }
@@ -114,23 +126,20 @@ body {
   background-size: 18px 18px;
 }
 
-@keyframes frevo-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
+/* Slow connections: no entrance animations, they only delay perceived load. */
 .animate-fade-up {
-  animation: frevo-fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-up {
-    animation: none;
+  * {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
   }
+}
+
+/* Persian digits in tables and stat blocks stay aligned. */
+.fa-num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "ss01";
 }
