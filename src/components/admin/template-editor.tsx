@@ -2,8 +2,18 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Badge, Button, Card, Field, inputClass, selectClass } from "@/components/ui/kit";
+import { Badge, Button, Card, Field, inputClass, selectClass, statusTone } from "@/components/ui/kit";
 import type { CertificateField } from "@/lib/certificates/fields";
+import { ERROR_FA, faNum } from "@/lib/fa";
+
+const FIELD_LABELS: Record<string, string> = {
+  participant_name: "نام و تخلص شرکت‌کننده",
+  first_name: "نام",
+  last_name: "تخلص",
+  webinar_title: "عنوان وبینار",
+  issue_date: "تاریخ صدور",
+  certificate_id: "کد گواهی‌نامه",
+};
 
 export function TemplateEditor({
   templateId,
@@ -27,6 +37,7 @@ export function TemplateEditor({
   const [templateName, setTemplateName] = useState(name);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [failed, setFailed] = useState(false);
   const [activeKey, setActiveKey] = useState(fields[0]?.key ?? "");
   const [showGuides, setShowGuides] = useState(true);
 
@@ -39,6 +50,7 @@ export function TemplateEditor({
   async function save(next?: { status?: string; isDefault?: boolean }) {
     setBusy(true);
     setNotice("");
+    setFailed(false);
     try {
       const response = await fetch(`/api/admin/templates/${templateId}`, {
         method: "PATCH",
@@ -46,11 +58,12 @@ export function TemplateEditor({
         body: JSON.stringify({ name: templateName, fields: draft, ...next }),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error?.message ?? "Could not save template");
-      setNotice(`Saved as version ${payload.data.version}.`);
+      if (!response.ok) throw new Error(payload?.error?.message ?? ERROR_FA.generic);
+      setNotice(`به‌صورت نسخه ${faNum(payload.data.version)} ذخیره شد.`);
       router.refresh();
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not save template");
+    } catch {
+      setFailed(true);
+      setNotice(ERROR_FA.network);
     } finally {
       setBusy(false);
     }
@@ -63,13 +76,13 @@ export function TemplateEditor({
       <Card className="p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <p className="text-sm font-semibold text-ink">{name}</p>
-            <Badge tone={status === "ready" ? "ok" : "warn"}>{status}</Badge>
-            {isDefault && <Badge tone="brand">default</Badge>}
+            <p className="text-[13.5px] font-semibold text-ink">{name}</p>
+            <Badge tone={statusTone(status)}>{status === "ready" ? "آماده" : "پیش‌نویس"}</Badge>
+            {isDefault && <Badge tone="brand">پیش‌فرض</Badge>}
           </div>
           <label className="flex items-center gap-1.5 text-[11px] text-ink-muted">
             <input type="checkbox" checked={showGuides} onChange={(event) => setShowGuides(event.target.checked)} />
-            Show field guides
+            نمایش کادر جایگاه‌ها
           </label>
         </div>
 
@@ -78,7 +91,8 @@ export function TemplateEditor({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={`/api/admin/templates/${templateId}/file`}
-              alt="Certificate artwork preview"
+              alt="پیش‌نمایش طرح گواهی‌نامه"
+              loading="lazy"
               className="absolute inset-0 h-full w-full object-contain"
             />
             {draft.map((field) => {
@@ -88,9 +102,9 @@ export function TemplateEditor({
                   key={field.key}
                   type="button"
                   onClick={() => setActiveKey(field.key)}
-                  className={`absolute rounded-[2px] text-left ${
-                    showGuides || isActive ? "border" : "border-0"
-                  } ${isActive ? "border-brand bg-brand/10" : "border-dashed border-ink-faint/40"}`}
+                  className={`absolute rounded-[2px] text-right ${showGuides || isActive ? "border" : "border-0"} ${
+                    isActive ? "border-brand bg-brand/10" : "border-dashed border-ink-faint/40"
+                  }`}
                   style={{
                     left: field.x * scale,
                     top: field.y * scale,
@@ -98,10 +112,10 @@ export function TemplateEditor({
                     height: field.height * scale,
                     opacity: field.visible ? 1 : 0.35,
                   }}
-                  title={field.label}
+                  title={FIELD_LABELS[field.key] ?? field.label}
                 >
                   <span className="pointer-events-none block truncate px-1 text-[9px] leading-tight text-ink-faint">
-                    {field.label}
+                    {FIELD_LABELS[field.key] ?? field.label}
                   </span>
                 </button>
               );
@@ -111,29 +125,37 @@ export function TemplateEditor({
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button size="sm" variant="primary" onClick={() => save({ status: "ready" })} disabled={busy}>
-            {busy ? "Saving…" : "Save layout"}
+            {busy ? "در حال ذخیره…" : "ذخیره جایگاه‌ها"}
           </Button>
           <Button size="sm" variant="secondary" onClick={() => save({ isDefault: true })} disabled={busy || isDefault}>
-            Use as default
+            تعیین به‌عنوان پیش‌فرض
           </Button>
-          {notice && <p className="text-xs text-ink-soft">{notice}</p>}
+          {notice && <p className={`text-[12px] ${failed ? "text-danger" : "text-ink-soft"}`}>{notice}</p>}
         </div>
-        <p className="mt-2 text-[11px] text-ink-faint">
-          Canvas {width}×{height}px. Saving publishes a new template version; certificates already issued keep their
-          original version.
+        <p className="mt-2 text-[11px] leading-[1.8] text-ink-faint">
+          اندازه اصلی طرح {faNum(width)}×{faNum(height)} پیکسل است. با ذخیره، نسخه جدیدی از طرح ساخته می‌شود و
+          گواهی‌نامه‌های صادرشده با نسخه قبلی خود باقی می‌مانند.
         </p>
       </Card>
 
       <div className="space-y-4">
         <Card className="p-4">
-          <Field label="Template name">
-            <input value={templateName} onChange={(event) => setTemplateName(event.target.value)} className={`${inputClass} h-9`} />
+          <Field label="نام طرح">
+            <input
+              value={templateName}
+              onChange={(event) => setTemplateName(event.target.value)}
+              className={`${inputClass} h-9`}
+            />
           </Field>
-          <Field label="Field" className="mt-3">
-            <select value={active?.key ?? ""} onChange={(event) => setActiveKey(event.target.value)} className={`${selectClass} h-9`}>
+          <Field label="جایگاه متن" className="mt-3">
+            <select
+              value={active?.key ?? ""}
+              onChange={(event) => setActiveKey(event.target.value)}
+              className={`${selectClass} h-9`}
+            >
               {draft.map((field) => (
                 <option key={field.key} value={field.key}>
-                  {field.label}
+                  {FIELD_LABELS[field.key] ?? field.label}
                 </option>
               ))}
             </select>
@@ -143,56 +165,71 @@ export function TemplateEditor({
         {active && (
           <Card className="p-4">
             <div className="grid grid-cols-2 gap-2">
-              {(["x", "y", "width", "height"] as const).map((key) => (
+              {(
+                [
+                  ["x", "فاصله از چپ"],
+                  ["y", "فاصله از بالا"],
+                  ["width", "عرض کادر"],
+                  ["height", "ارتفاع کادر"],
+                ] as const
+              ).map(([key, text]) => (
                 <label key={key} className="text-[11px] text-ink-muted">
-                  {key}
+                  {text}
                   <input
                     type="number"
+                    dir="ltr"
                     value={active[key]}
-                    onChange={(event) => patchField(active.key, { [key]: Number(event.target.value) } as Partial<CertificateField>)}
-                    className={`${inputClass} mt-1 h-8 text-xs`}
+                    onChange={(event) =>
+                      patchField(active.key, { [key]: Number(event.target.value) } as Partial<CertificateField>)
+                    }
+                    className={`${inputClass} mt-1 h-8 text-[12px]`}
                   />
                 </label>
               ))}
               <label className="text-[11px] text-ink-muted">
-                font size
+                اندازه قلم
                 <input
                   type="number"
                   min={6}
                   max={120}
+                  dir="ltr"
                   value={active.fontSize}
                   onChange={(event) => patchField(active.key, { fontSize: Number(event.target.value) })}
-                  className={`${inputClass} mt-1 h-8 text-xs`}
+                  className={`${inputClass} mt-1 h-8 text-[12px]`}
                 />
               </label>
               <label className="text-[11px] text-ink-muted">
-                weight
+                ضخامت
                 <select
                   value={active.fontWeight}
-                  onChange={(event) => patchField(active.key, { fontWeight: Number(event.target.value) as 400 | 500 | 600 | 700 })}
-                  className={`${selectClass} mt-1 h-8 text-xs`}
+                  onChange={(event) =>
+                    patchField(active.key, { fontWeight: Number(event.target.value) as 400 | 500 | 600 | 700 })
+                  }
+                  className={`${selectClass} mt-1 h-8 text-[12px]`}
                 >
                   {[400, 500, 600, 700].map((weight) => (
                     <option key={weight} value={weight}>
-                      {weight}
+                      {weight === 400 ? "معمولی" : weight === 500 ? "نیمه‌ضخیم" : weight === 600 ? "ضخیم" : "بسیار ضخیم"}
                     </option>
                   ))}
                 </select>
               </label>
               <label className="text-[11px] text-ink-muted">
-                align
+                تراز متن
                 <select
                   value={active.align}
-                  onChange={(event) => patchField(active.key, { align: event.target.value as CertificateField["align"] })}
-                  className={`${selectClass} mt-1 h-8 text-xs`}
+                  onChange={(event) =>
+                    patchField(active.key, { align: event.target.value as CertificateField["align"] })
+                  }
+                  className={`${selectClass} mt-1 h-8 text-[12px]`}
                 >
-                  <option value="left">left</option>
-                  <option value="center">center</option>
-                  <option value="right">right</option>
+                  <option value="left">چپ</option>
+                  <option value="center">وسط</option>
+                  <option value="right">راست</option>
                 </select>
               </label>
               <label className="text-[11px] text-ink-muted">
-                colour
+                رنگ
                 <input
                   type="color"
                   value={active.color}
@@ -204,27 +241,39 @@ export function TemplateEditor({
 
             {active.staticText !== undefined && (
               <label className="mt-3 block text-[11px] text-ink-muted">
-                static text
+                متن ثابت
                 <input
                   value={active.staticText ?? ""}
                   onChange={(event) => patchField(active.key, { staticText: event.target.value })}
-                  className={`${inputClass} mt-1 h-8 text-xs`}
+                  className={`${inputClass} mt-1 h-8 text-[12px]`}
                 />
               </label>
             )}
 
             <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-ink-muted">
               <label className="flex items-center gap-1.5">
-                <input type="checkbox" checked={active.visible} onChange={(event) => patchField(active.key, { visible: event.target.checked })} />
-                visible
+                <input
+                  type="checkbox"
+                  checked={active.visible}
+                  onChange={(event) => patchField(active.key, { visible: event.target.checked })}
+                />
+                نمایش
               </label>
               <label className="flex items-center gap-1.5">
-                <input type="checkbox" checked={active.uppercase} onChange={(event) => patchField(active.key, { uppercase: event.target.checked })} />
-                uppercase
+                <input
+                  type="checkbox"
+                  checked={active.uppercase}
+                  onChange={(event) => patchField(active.key, { uppercase: event.target.checked })}
+                />
+                حروف بزرگ
               </label>
               <label className="flex items-center gap-1.5">
-                <input type="checkbox" checked={active.autoShrink} onChange={(event) => patchField(active.key, { autoShrink: event.target.checked })} />
-                auto-shrink
+                <input
+                  type="checkbox"
+                  checked={active.autoShrink}
+                  onChange={(event) => patchField(active.key, { autoShrink: event.target.checked })}
+                />
+                کوچک‌کردن خودکار نام بلند
               </label>
             </div>
           </Card>
