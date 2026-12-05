@@ -365,6 +365,9 @@ async function main() {
   // --- A little delivery history ----------------------------------------
   const confirmedRegs = await db.registration.findMany({ take: 6, include: { webinar: true } });
   for (const reg of confirmedRegs) {
+    const dedupeKey = `confirmation:${reg.id}`;
+    const already = await db.emailJob.findUnique({ where: { dedupeKey } });
+    if (already) continue;
     const batch = await db.emailBatch.create({
       data: {
         webinarId: reg.webinarId,
