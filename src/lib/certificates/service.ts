@@ -56,8 +56,8 @@ export async function issueCertificate(registrationId: string): Promise<{
   const siteName = settings.find((s) => s.key === "site_name")?.value ?? "FREVO";
   const baseUrl = process.env.APP_ORIGIN || "http://localhost:3000";
 
-  const certificateId = newCertificateId();
   const issueDate = new Date();
+  const certificateId = newCertificateId(issueDate);
 
   const rendered = await renderCertificate({
     templateBytes: new Uint8Array(template.fileBytes),

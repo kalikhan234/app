@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { registrationSchema } from "@/lib/validation";
-import { normalizeEmail, newRegistrationCode } from "@/lib/ids";
+import { normalizeEmail, newRegistrationId } from "@/lib/ids";
 import { clientIp, enforceRateLimit, ipHash } from "@/lib/rate-limit";
 import { enqueueBatch, processQueue } from "@/lib/queue";
 import { isRegistrationOpen } from "@/lib/queries";
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
   const input = parsed.data;
   // Honeypot filled → pretend success without touching the database.
   if (input.company && input.company.length > 0) {
-    return NextResponse.json({ ok: true, data: { code: newRegistrationCode(), duplicate: false } });
+    return NextResponse.json({ ok: true, data: { code: newRegistrationId(), duplicate: false } });
   }
 
   const webinar = await db.webinar.findUnique({ where: { id: input.webinarId } });
@@ -104,7 +104,7 @@ export async function POST(request: Request) {
 
   const registration = await db.registration.create({
     data: {
-      code: newRegistrationCode(),
+      code: newRegistrationId(),
       webinarId: webinar.id,
       firstName: input.firstName,
       lastName: input.lastName,
