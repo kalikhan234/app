@@ -16,10 +16,10 @@ export function checkEligibility(reg: {
   minutesAttended: number | null;
 }, minMinutes: number): EligibilityResult {
   const reasons: string[] = [];
-  if (reg.approvalStatus !== "approved") reasons.push("Registration is not approved");
-  if (reg.attendanceStatus !== "attended") reasons.push("Participant is not marked as attended");
+  if (reg.approvalStatus !== "approved") reasons.push("ثبت‌نام تأیید نشده است");
+  if (reg.attendanceStatus !== "attended") reasons.push("حضور شرکت‌کننده ثبت نشده است");
   if (minMinutes > 0 && (reg.minutesAttended ?? 0) < minMinutes) {
-    reasons.push(`Attended ${reg.minutesAttended ?? 0} min, minimum is ${minMinutes} min`);
+    reasons.push(`حضور ${reg.minutesAttended ?? 0} دقیقه؛ حداقل ${minMinutes} دقیقه لازم است`);
   }
   return { eligible: reasons.length === 0, reasons };
 }
@@ -34,7 +34,7 @@ export async function issueCertificate(registrationId: string): Promise<{
     where: { id: registrationId },
     include: { webinar: { include: { template: true } }, certificate: true },
   });
-  if (!reg) throw new Error("Registration not found");
+  if (!reg) throw new Error("ثبت‌نام یافت نشد");
   if (reg.certificate) {
     return { certificateId: reg.certificate.certificateId, created: false };
   }
